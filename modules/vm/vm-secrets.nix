@@ -71,6 +71,18 @@ in
       }
     ];
 
+    # sops-nix decrypts during activation, which current NixOS runs in the
+    # initrd (initrd-nixos-activation) — before ordinary filesystems are up.
+    # Without neededForBoot, the secrets share and the host-key volume are not
+    # mounted yet, sops-install-secrets fails on a missing sopsFile, and no
+    # secret exists until activation is re-run by hand. Mount both in the
+    # initrd instead.
+    fileSystems = {
+      "/var/secrets".neededForBoot = true;
+      "/var/lib/ssh".neededForBoot = true;
+    };
+    boot.initrd.availableKernelModules = [ "virtiofs" ];
+
     # Persist the guest's ed25519 host key so it stays a stable age recipient.
     # sshd generates it on first boot and serves the public key to ssh-keyscan
     # for the one-time recipient bootstrap into var/secrets/.sops.yaml.
