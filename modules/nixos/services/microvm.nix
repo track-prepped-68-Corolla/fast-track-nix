@@ -70,6 +70,12 @@
               description = "Name of the host's external network interface (e.g. eth0, wlan0, enp3s0), used by networking.nat to add the MASQUERADE rule that gives the VM internet access. Set to the empty string for a VM that should have no internet access. Every VM on the same host that wants internet must agree on this value.";
             };
 
+            restartOnSwitch = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = "Restart this VM (microvm@<name>) whenever the host is switched and the guest's build changed, so `ft switch` actually puts the running VM on the new vms/<name> config. microvm.nix leaves restartIfChanged off for flake-referenced VMs, which means a switch relinks the new runner but keeps the old guest running until a manual `microvm -R`. Turn off to only pick up guest changes on the next manual restart.";
+            };
+
             shareSecrets = lib.mkOption {
               type = lib.types.bool;
               default = false;
@@ -277,6 +283,9 @@
         lib.mkIf vmCfg.enable {
           flake = inputs.self;
           autostart = lib.mkDefault true;
+          # Off by default upstream for flake VMs: without it a host switch
+          # relinks the new runner but leaves the old guest running.
+          restartIfChanged = lib.mkDefault vmCfg.restartOnSwitch;
         }
       ) vms;
     };

@@ -1849,6 +1849,19 @@ string
 *Declared by:*
 - [modules/nixos/services/microvm.nix](services/microvm.nix)
 
+### ft.microvms.instances.<name>.restartOnSwitch
+
+Restart this VM (microvm@<name>) whenever the host is switched and the guest's build changed, so `ft switch` actually puts the running VM on the new vms/<name> config. microvm.nix leaves restartIfChanged off for flake-referenced VMs, which means a switch relinks the new runner but keeps the old guest running until a manual `microvm -R`. Turn off to only pick up guest changes on the next manual restart.
+
+*Type:*
+boolean
+
+*Default:*
+`true`
+
+*Declared by:*
+- [modules/nixos/services/microvm.nix](services/microvm.nix)
+
 ### ft.microvms.instances.<name>.shareGroup
 
 Group of the auto-provisioned host share directory (/var/lib/microvm/<name>/share), created mode 0770. Set this to a group the guest's writing service belongs to (e.g. container for a docker/Komodo guest) so it can write through the virtiofs share.

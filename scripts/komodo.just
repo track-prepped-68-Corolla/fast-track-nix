@@ -55,8 +55,10 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
 # Reconcile Komodo with the generated sync over the API — no UI. Creates the
 # ResourceSync (git-backed, from `git remote`) if absent, then executes it so
 # Komodo pulls containers/komodo-sync.toml and applies the diff. Requires
-# KOMODO_URL, KOMODO_API_KEY and KOMODO_API_SECRET in the environment (source
-# them from your sops secrets — see NOTES.md).
+# KOMODO_URL, KOMODO_API_KEY and KOMODO_API_SECRET — taken from the environment
+# if set, otherwise from the /etc/ft/komodo/<instance>.env descriptor that
+# ft.komodoApply installs (the API key is read via sudo from its sops secret;
+# KOMODO_INSTANCE=<name> picks one when there are several).
 #   account: git account alias configured in Komodo; defaults to the repo owner.
 #            Pass account="" for a public repo — no git_account, anonymous clone.
 @komodo-apply account="auto":
@@ -67,6 +69,7 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
     # shellcheck source=lib/komodo-api.sh
     source "{{justfile_directory()}}/lib/komodo-api.sh"
 
+    komodo_load_env
     : "${KOMODO_URL:?set KOMODO_URL (e.g. http://localhost:9120)}"
     : "${KOMODO_API_KEY:?set KOMODO_API_KEY}"
     : "${KOMODO_API_SECRET:?set KOMODO_API_SECRET}"
@@ -98,7 +101,8 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
 # Force a Komodo Stack deploy over the API — the reliable path when a sync's
 # `deploy = true` does not redeploy a changed stack (Komodo #1120). With no
 # argument, deploys every stack named after a containers/*.yaml file.
-# Requires KOMODO_URL, KOMODO_API_KEY and KOMODO_API_SECRET in the environment.
+# Credentials as for komodo-apply (environment, else the ft.komodoApply
+# descriptor + sudo).
 @komodo-deploy stack="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -107,6 +111,7 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
     # shellcheck source=lib/komodo-api.sh
     source "{{justfile_directory()}}/lib/komodo-api.sh"
 
+    komodo_load_env
     : "${KOMODO_URL:?set KOMODO_URL}"
     : "${KOMODO_API_KEY:?set KOMODO_API_KEY}"
     : "${KOMODO_API_SECRET:?set KOMODO_API_SECRET}"
