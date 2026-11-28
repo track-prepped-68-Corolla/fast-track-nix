@@ -14,20 +14,85 @@
 # POST a request to a Komodo API module (read|write|execute). Emits the response
 # body on stdout; fails (non-zero, message on stderr) on any non-2xx status.
 # Usage: komodo_api <base-url> <key> <secret> <module> <json-body>
+#
+# Komodo refuses to touch a resource while another run on it is in progress
+# ("ResourceSync busy" / "Resource is busy", HTTP 500) — e.g. a sync Komodo
+# started itself on a git push. Those are retried every KOMODO_BUSY_DELAY
+# seconds (default 10) up to KOMODO_BUSY_RETRIES times (default 30, ~5 min);
+# every other failure returns at once.
 komodo_api() {
-  local base="$1" key="$2" secret="$3" module="$4" body="$5" resp code
-  resp=$(curl -sS -w $'\n%{http_code}' -X POST "${base%/}/${module}" \
-    -H "Content-Type: application/json" \
-    -H "X-Api-Key: ${key}" \
-    -H "X-Api-Secret: ${secret}" \
-    -d "${body}") || return 1
-  code=${resp##*$'\n'}
-  body=${resp%$'\n'*}
-  if [ "${code:-0}" -lt 200 ] || [ "${code:-0}" -ge 300 ]; then
+  local base="$1" key="$2" secret="$3" module="$4" req="$5" resp code body
+  local tries=0 max="${KOMODO_BUSY_RETRIES:-30}" delay="${KOMODO_BUSY_DELAY:-10}"
+  while :; do
+    resp=$(curl -sS --max-time 120 -w $'\n%{http_code}' -X POST "${base%/}/${module}" \
+      -H "Content-Type: application/json" \
+      -H "X-Api-Key: ${key}" \
+      -H "X-Api-Secret: ${secret}" \
+      -d "${req}") || return 1
+    code=${resp##*$'\n'}
+    body=${resp%$'\n'*}
+    if [ "${code:-0}" -ge 200 ] && [ "${code:-0}" -lt 300 ]; then
+      printf '%s' "$body"
+      return 0
+    fi
+    if printf '%s' "$body" | grep -qi 'busy' && [ "$tries" -lt "$max" ]; then
+      tries=$((tries + 1))
+      echo ":: Komodo is busy with that resource — retry ${tries}/${max} in ${delay}s ::" >&2
+      sleep "$delay"
+      continue
+    fi
     echo ":: Komodo API /${module} failed (HTTP ${code}): ${body} ::" >&2
     return 1
+  done
+}
+
+# Fill KOMODO_URL / KOMODO_API_KEY / KOMODO_API_SECRET when they are not already
+# set, from the descriptor ft.komodoApply installs per microVM at
+# /etc/ft/komodo/<instance>.env (DESC_KOMODO_URL + DESC_KOMODO_API_ENV_FILE,
+# both non-secret; prefixed so sourcing it never clobbers the caller's vars). The API env-file itself is a root-only sops secret, so it is
+# read through sudo when the caller can't read it directly. With several
+# instances, pick one with KOMODO_INSTANCE=<name>. Variables already in the
+# environment always win.
+# Usage: komodo_load_env [descriptor-dir]
+komodo_load_env() {
+  local dir="${1:-/etc/ft/komodo}" desc api_file line
+  if [ -n "${KOMODO_URL:-}" ] && [ -n "${KOMODO_API_KEY:-}" ] && [ -n "${KOMODO_API_SECRET:-}" ]; then
+    return 0
   fi
-  printf '%s' "$body"
+  if [ -n "${KOMODO_INSTANCE:-}" ]; then
+    desc="${dir}/${KOMODO_INSTANCE}.env"
+  else
+    shopt -s nullglob
+    local all=("${dir}"/*.env)
+    shopt -u nullglob
+    if [ "${#all[@]}" -eq 1 ]; then
+      desc="${all[0]}"
+    elif [ "${#all[@]}" -gt 1 ]; then
+      echo ":: Several Komodo instances in ${dir} — set KOMODO_INSTANCE to one of: $(cd "$dir" && ls -- *.env | sed 's/\.env$//' | tr '\n' ' ')::" >&2
+      return 1
+    fi
+  fi
+  [ -n "${desc:-}" ] && [ -r "$desc" ] || return 0
+  # shellcheck disable=SC1090
+  . "$desc"
+  : "${KOMODO_URL:=${DESC_KOMODO_URL:-}}"
+  api_file="${DESC_KOMODO_API_ENV_FILE:-}"
+  [ -n "$api_file" ] || return 0
+  if [ -z "${KOMODO_API_KEY:-}" ] || [ -z "${KOMODO_API_SECRET:-}" ]; then
+    local content
+    if [ -r "$api_file" ]; then
+      content=$(cat -- "$api_file")
+    else
+      content=$(sudo cat -- "$api_file") || return 1
+    fi
+    while IFS= read -r line; do
+      case "$line" in
+        KOMODO_API_KEY=*) : "${KOMODO_API_KEY:=${line#KOMODO_API_KEY=}}" ;;
+        KOMODO_API_SECRET=*) : "${KOMODO_API_SECRET:=${line#KOMODO_API_SECRET=}}" ;;
+      esac
+    done <<<"$content"
+  fi
+  export KOMODO_URL KOMODO_API_KEY KOMODO_API_SECRET
 }
 
 # Look up a ResourceSync id by name; emits the id (empty if none exists).

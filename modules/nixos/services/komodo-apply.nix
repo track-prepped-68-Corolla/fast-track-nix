@@ -113,6 +113,21 @@ in
 
     sops.secrets = lib.mapAttrs' (_: c: lib.nameValuePair c.apiEnvSecret { }) enabled;
 
+    # Non-secret descriptor per instance so an interactive `ft komodo-apply` /
+    # `ft komodo-deploy` finds the guest's Core URL and the api_env secret path
+    # by itself (scripts/lib/komodo-api.sh komodo_load_env), instead of the
+    # caller exporting KOMODO_* by hand. The secret stays root-only; the recipe
+    # reads it through sudo.
+    environment.etc = lib.mapAttrs' (
+      name: c:
+      lib.nameValuePair "ft/komodo/${name}.env" {
+        text = ''
+          DESC_KOMODO_URL=${urlOf name}
+          DESC_KOMODO_API_ENV_FILE=${config.sops.secrets.${c.apiEnvSecret}.path}
+        '';
+      }
+    ) enabled;
+
     systemd.services = lib.mapAttrs' (
       name: c:
       lib.nameValuePair "komodo-apply-${name}" {
