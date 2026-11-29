@@ -68,6 +68,12 @@ in
       inherit (cfg) useRoutingFeatures;
       authKeyFile = lib.mkIf cfg.autoJoin (lib.mkDefault config.sops.secrets."tailscale/authkey".path);
       extraUpFlags = lib.mkIf cfg.useSSH (lib.mkDefault [ "--ssh" ]);
+      # extraUpFlags only reach `tailscale up` in tailscaled-autoconnect, which
+      # runs it solely when the node still needs to log in — a node that was
+      # already joined when useSSH was turned on never gets --ssh. `tailscale
+      # set` (the tailscaled-set unit) runs on every boot/switch, so it applies
+      # the setting to already-joined nodes too.
+      extraSetFlags = lib.optional cfg.useSSH "--ssh";
     };
 
     sops.secrets."tailscale/authkey" = lib.mkIf cfg.autoJoin { };
