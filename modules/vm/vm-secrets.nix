@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 ################################################################################
 # GUEST-SIDE HOST-SHARED SOPS SECRETS
@@ -37,6 +42,12 @@ in
       type = lib.types.str;
       default = "komodo.yaml";
       description = "Filename inside the shared /var/secrets directory holding this guest's sops-encrypted secrets (encrypted to the guest's age recipient). Becomes the guest's sops defaultSopsFile.";
+    };
+
+    refreshInterval = lib.mkOption {
+      type = lib.types.str;
+      default = "1min";
+      description = "How often the guest checks the shared sops file for changes. A secret-only edit on the host doesn't change the guest's build, so the guest is neither rebuilt nor restarted by a host switch; when the file's hash changes, the guest re-runs activation, which re-decrypts its secrets and restarts any units that list them in restartUnits. A systemd OnUnitActiveSec time span.";
     };
 
     sshKeyVolumeSize = lib.mkOption {
@@ -106,6 +117,38 @@ in
     # ft.komodo.secrets.*), so none are listed here. sops-nix itself is already
     # imported by the framework's ft.sops module (hub-level, unconditional), so
     # the `sops` option exists here without an explicit import.
+    # Pick up secret-only changes. The share is live, but sops only decrypts at
+    # activation, and a host switch neither rebuilds nor restarts the guest
+    # when only a secret changed. Poll the file's hash (inotify doesn't see
+    # host-side writes through virtiofs) and re-run activation when it changes;
+    # sops-nix then restarts whatever lists the changed secret in restartUnits.
+    systemd.services.vm-secrets-refresh = {
+      description = "Re-decrypt host-shared sops secrets when ${cfg.sopsFile} changes";
+      serviceConfig.Type = "oneshot";
+      path = [ pkgs.coreutils ];
+      script = ''
+        f=/var/secrets/${cfg.sopsFile}
+        state=/run/vm-secrets-refresh.sha256
+        [ -r "$f" ] || exit 0
+        new=$(sha256sum "$f" | cut -d" " -f1)
+        old=$(cat "$state" 2>/dev/null || true)
+        echo "$new" > "$state"
+        # First run after boot: boot activation already decrypted this file.
+        [ -n "$old" ] || exit 0
+        if [ "$new" != "$old" ]; then
+          echo "${cfg.sopsFile} changed — re-running activation to re-decrypt secrets"
+          /run/current-system/activate
+        fi
+      '';
+    };
+    systemd.timers.vm-secrets-refresh = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnBootSec = "1min";
+        OnUnitActiveSec = cfg.refreshInterval;
+      };
+    };
+
     sops = {
       defaultSopsFile = lib.mkDefault "/var/secrets/${cfg.sopsFile}";
       validateSopsFiles = lib.mkDefault false;

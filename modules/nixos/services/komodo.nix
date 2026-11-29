@@ -411,10 +411,20 @@ in
       }
     ];
 
+    # restartUnits: when a re-activation (e.g. ft.vmSecrets' refresh) changes one
+    # of these, sops-nix restarts komodo.service, whose ExecStop is
+    # `compose down` — so containers are recreated with the new values and
+    # fresh bind mounts.
     sops.secrets =
-      lib.optionalAttrs cfg.sopsEnv.enable { ${cfg.sopsEnv.secretName} = { }; }
-      // lib.optionalAttrs cfg.secrets.core.enable { "komodo/core_secrets" = { }; }
-      // lib.optionalAttrs cfg.secrets.periphery.enable { "komodo/periphery_secrets" = { }; }
+      lib.optionalAttrs cfg.sopsEnv.enable {
+        ${cfg.sopsEnv.secretName}.restartUnits = [ "komodo.service" ];
+      }
+      // lib.optionalAttrs cfg.secrets.core.enable {
+        "komodo/core_secrets".restartUnits = [ "komodo.service" ];
+      }
+      // lib.optionalAttrs cfg.secrets.periphery.enable {
+        "komodo/periphery_secrets".restartUnits = [ "komodo.service" ];
+      }
       # env-file: KOMODO_API_KEY=... and KOMODO_API_SECRET=... (owner/mode default
       # to root / 0400, which the root-run auto-apply service reads).
       // lib.optionalAttrs cfg.autoApply.enable { ${cfg.autoApply.apiEnvSecret} = { }; };
