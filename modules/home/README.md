@@ -2,7 +2,7 @@
 
 ## Table of Contents
 
-- [ft.atuin](#ftatuin) — Replaces zsh's plain history search with atuin, which stores your shell history in a searchable database and gives you a fuzzy-search popup for it. It works entirely offline, with no sync account or background service. It takes over Ctrl+R and the up-arrow key; if `ft.terminal`'s fzf integration is also on, fzf's own Ctrl+T/Alt+C shortcuts are unaffected because atuin loads after fzf and only touches those two bindings.
+- [ft.atuin](#ftatuin) — Replaces zsh's plain history search with atuin, which stores your shell history in a searchable database and gives you a fuzzy-search popup for it. It works entirely offline, with no sync account or background service. It takes over Ctrl+R and the up-arrow key; if `ft.terminal`'s fzf integration is also on, fzf's own Ctrl+R history binding is turned off for zsh so atuin owns Ctrl+R alone, while fzf's Ctrl+T/Alt+C shortcuts are unaffected.
 - [ft.cad3d](#ftcad3d) — Installs a 3D printing and CAD toolset for slicing and modeling: OrcaSlicer, Blender, FreeCAD, OpenSCAD, Inkscape, MeshLab, and f3d. OrcaSlicer's Creality K2 profiles cover Klipper-based slicing out of the box; the rest cover parametric/mesh modeling, vector art, and STL cleanup before slicing.
 - [ft.cli](#ftcli) — Installs `just` and a small `ft` wrapper so you can run the framework's `ft` commands from any directory. This is the Home Manager equivalent of the NixOS `ft.cli` module, useful on its own for standalone Home Manager setups or non-NixOS distros like SteamOS or Bazzite. You need `ft.repoPath` set to your consumer repo's location for it to work.
 - [ft.containers](#ftcontainers) — Sets up a container runtime — Docker or Podman — that runs entirely under your own user account, no root needed. Comes with the real Docker Compose v2 and, optionally, Distrobox. Other user-level apps such as `ft.komodo` build on top of this and connect to it through `ft.containers.socket`.
@@ -34,11 +34,11 @@
 
 ## ft.atuin
 
-Replaces zsh's plain history search with atuin, which stores your shell history in a searchable database and gives you a fuzzy-search popup for it. It works entirely offline, with no sync account or background service. It takes over Ctrl+R and the up-arrow key; if `ft.terminal`'s fzf integration is also on, fzf's own Ctrl+T/Alt+C shortcuts are unaffected because atuin loads after fzf and only touches those two bindings.
+Replaces zsh's plain history search with atuin, which stores your shell history in a searchable database and gives you a fuzzy-search popup for it. It works entirely offline, with no sync account or background service. It takes over Ctrl+R and the up-arrow key; if `ft.terminal`'s fzf integration is also on, fzf's own Ctrl+R history binding is turned off for zsh so atuin owns Ctrl+R alone, while fzf's Ctrl+T/Alt+C shortcuts are unaffected.
 
 ### ft.atuin.enable
 
-Replaces zsh's plain history search with atuin, which stores your shell history in a searchable database and gives you a fuzzy-search popup for it. It works entirely offline, with no sync account or background service. It takes over Ctrl+R and the up-arrow key; if `ft.terminal`'s fzf integration is also on, fzf's own Ctrl+T/Alt+C shortcuts are unaffected because atuin loads after fzf and only touches those two bindings.
+Replaces zsh's plain history search with atuin, which stores your shell history in a searchable database and gives you a fuzzy-search popup for it. It works entirely offline, with no sync account or background service. It takes over Ctrl+R and the up-arrow key; if `ft.terminal`'s fzf integration is also on, fzf's own Ctrl+R history binding is turned off for zsh so atuin owns Ctrl+R alone, while fzf's Ctrl+T/Alt+C shortcuts are unaffected.
 
 *Type:*
 boolean
