@@ -166,6 +166,51 @@ Migration of all GitHub Actions workflows to Forgejo Actions. No hard blockers �
 ---
 
 
+## 🎮 Gaming Split (`ft-gaming`)
+
+Move the gaming modules out of fast-track-nix into the standalone
+[`ft-gaming`](https://github.com/track-prepped-68-Corolla/ft-gaming) flake
+(currently an empty repo), so non-gamers don't carry them. Option names stay
+`ft.*` so consumer configs don't change.
+
+### Decisions (open)
+- [ ] **Wiring** — how ft-gaming reaches a consumer. Only the first option
+  actually stops non-gamers fetching the gaming inputs:
+  - Consumer opt-in: gamers add `ft-gaming` to their own flake inputs;
+    `lib.mkFlake` detects it and injects its NixOS/HM hubs. fast-track-nix
+    doesn't list it.
+  - Framework input, always loaded: no consumer changes, but every consumer
+    still locks and fetches ft-gaming and its inputs.
+  - Framework input behind an `mkFlake` flag: fetched lazily only when
+    enabled, but still present in every consumer's `flake.lock`.
+- [ ] **Module set** — which modules move. Candidates:
+  - `ft.gaming` (`nixos/profiles/gaming.nix`, `home/gaming.nix`)
+  - `ft.wine` (`nixos/profiles/wine.nix`, `home/wine.nix`)
+  - `ft.steamConfig` (`nixos/profiles/steam-config.nix`,
+    `home/steam-config.nix`) — takes the `steam-config-nix` input with it
+  - `ft.frameShell` (`nixos/profiles/frame-shell.nix`) — takes the
+    `frame-shell` input with it
+  - `ft.moonlight` (`nixos/services/moonlight.nix`) — also used for plain
+    remote desktop; may stay in the framework
+- [ ] **fast-track-emu** — fold `ft.emulation` into ft-gaming or keep it a
+  separate flake (it depends on `ft.steamConfig` for Steam shortcuts).
+
+### Migration (once decided)
+- [ ] Scaffold ft-gaming with fast-track-nix's repo standards (`CLAUDE.md`,
+  treefmt/statix, CI, renovate, `feature → testing → main`).
+- [ ] Move the chosen modules and their inputs; remove them from
+  fast-track-nix, its `flake.lock`, `CLAUDE.md` option table and
+  `modules/*/README.md` docs.
+- [ ] Update `lib.vmTestBase`: its `disabledModules` entry for `gaming`
+  moves or goes away.
+- [ ] ft-testing: add the ft-gaming input; keep the `wine`, `moonlight`,
+  `steam-config` VM tests passing against it.
+- [ ] ft-home: add the ft-gaming input where needed (`machines/strix`,
+  `machines/lyra`, `users/media`, `users/joe/profiles/gaming`).
+- [ ] ft-template: document how a consumer opts into gaming.
+
+---
+
 ## 💻 Hardware & Vendors
 
 - [x] ASUS hardware support
