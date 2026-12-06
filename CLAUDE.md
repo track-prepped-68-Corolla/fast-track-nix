@@ -139,12 +139,12 @@ All options are two levels deep: `ft.<feature>.enable`. Every `ft.*` option is a
 | `ft.netbird` | NetBird mesh VPN client (NetBird Cloud by default, self-hosted management via `managementUrl`) |
 | `ft.virt` | Libvirt/QEMU, Incus, VMware host |
 | `ft.nixIndex` | nix-index with pre-built database and comma integration |
-| `ft.cli` | The `ft` CLI helper |
+| `ft.cli` | The `ft` CLI helper, with an opt-in `repoFromCwd` mode that finds the consumer repo from the current directory instead of `ft.repoPath` |
 | `ft.users` | User management |
 | `ft.admin` | The privileged admin user |
 | `ft.deploy` | Colmena fleet deployment target (emitted into `colmenaHive` by `flake-parts/colmena.nix`) |
 | `ft.gitops` | comin pull-based GitOps deployment (NixOS) / standalone Home Manager counterpart (HM) |
-| `ft.liveIso` | Bootstrap live ISO environment |
+| `ft.liveIso` | Bootstrap live ISO environment (turns on `ft` in `repoFromCwd` mode) |
 | `ft.mullet` | Imperative package escape hatch fed by `mullet.txt` (NixOS) / per-user counterpart (HM) |
 | `ft.rclone` | rclone cloud storage tooling (NixOS) / per-user rclone mount service (HM) |
 | `ft.gaming` | Gaming stack (NixOS) / gaming companion tools (HM) |
@@ -174,7 +174,7 @@ Every module must declare `options.ft.<feature>.enable` using `lib.mkEnableOptio
 
 ### `ft.repoPath`
 
-A string option set at the machine level by the consumer pointing to the absolute path of their consumer repo root on disk. `scripts/ft.just` is bundled inside fast-track-nix itself (`modules/nixos/system/just.nix` resolves it via `../../../scripts`); `ft.repoPath` is passed to `just` as `--working-directory` so recipes run against the consumer repo, not the framework. Consumers must set this if they enable `ft.cli`:
+A string option set at the machine level by the consumer pointing to the absolute path of their consumer repo root on disk. `scripts/ft.just` is bundled inside fast-track-nix itself (`modules/nixos/system/just.nix` resolves it via `../../../scripts`); `ft.repoPath` is passed to `just` as `--working-directory` so recipes run against the consumer repo, not the framework. Consumers must set this if they enable `ft.cli`, unless `ft.cli.repoFromCwd` is on (the live ISO's mode, where `ft` uses the repo it is run from):
 
 ```nix
 # machines/my-desktop/default.nix
