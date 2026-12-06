@@ -136,6 +136,7 @@ All options are two levels deep: `ft.<feature>.enable`. Every `ft.*` option is a
 | `ft.flatpak` | Flatpak service, Flathub remote, and Plasma Discover frontend (NixOS) / per-user declarative app list (HM) |
 | `ft.printing` | CUPS printing service |
 | `ft.tailscale` | Tailscale VPN client |
+| `ft.netbird` | NetBird mesh VPN client (NetBird Cloud by default, self-hosted management via `managementUrl`) |
 | `ft.virt` | Libvirt/QEMU, Incus, VMware host |
 | `ft.nixIndex` | nix-index with pre-built database and comma integration |
 | `ft.cli` | The `ft` CLI helper |
