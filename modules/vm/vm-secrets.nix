@@ -12,8 +12,9 @@
 # standalone microVM guest so it can decrypt secrets from the consumer's sops
 # tree, which the host shares in read-only at /var/secrets (see the host half,
 # ft.microvms.instances.<name>.shareSecrets). The guest decrypts on its OWN
-# persistent ed25519 SSH host key — a stable age recipient across rebuilds — so
-# no host key material is baked into the image.
+# identities, kept on a persistent volume so they survive rebuilds and no host
+# key material is baked into the image: a post-quantum age identity (usePQ, the
+# default) and its ed25519 SSH host key.
 #
 # The encrypted keys themselves are declared by whatever consumes them (e.g.
 # ft.komodo.secrets.{core,periphery}); this module only provides the plumbing:
@@ -31,11 +32,37 @@ let
   # The guest's persistent host key doubles as the sops age identity. It lives on
   # its own volume (below), not /etc/ssh, so it survives guest rebuilds.
   hostKey = "/var/lib/ssh/ssh_host_ed25519_key";
+  # Post-quantum (hybrid ML-KEM-768 + X25519) age identity on the same volume,
+  # with its world-readable public recipient beside it.
+  pqKey = "/var/lib/ssh/age-pq.key";
+  pqPub = "/var/lib/ssh/age-pq.pub";
+  regularSecrets = lib.filterAttrs (_: v: !v.neededForUsers) config.sops.secrets;
+  ensurePQIdentity = ''
+    (
+      PATH=${
+        lib.makeBinPath [
+          pkgs.coreutils
+          pkgs.gnugrep
+          pkgs.age
+        ]
+      }:$PATH
+      if ! grep -qs '^AGE-SECRET-KEY-PQ-1' ${pqKey}; then
+        # age-keygen prints "Public key: age1pq1…" to the console — the
+        # recipient for .sops.yaml (also in ${pqPub}).
+        echo "generating post-quantum sops age identity in ${pqKey}..."
+        mkdir -p "$(dirname ${pqKey})"
+        (umask 077 && age-keygen -pq >> ${pqKey})
+      fi
+      grep -m1 '^AGE-SECRET-KEY-PQ-1' ${pqKey} | age-keygen -y > ${pqPub}.tmp
+      chmod 0644 ${pqPub}.tmp
+      mv ${pqPub}.tmp ${pqPub}
+    )
+  '';
 in
 {
   options.ft.vmSecrets = {
     enable = lib.mkEnableOption "host-shared sops secrets for a microVM guest" // {
-      description = "Wires sops-nix inside a microVM guest so it can decrypt secrets from the consumer's sops tree, which the host shares in read-only at /var/secrets. The guest gets a persistent ed25519 SSH host key on its own volume (its stable age recipient), sshd is enabled so that key can be read via ssh-keyscan for the one-time .sops.yaml bootstrap, and the shared secrets are mounted. Pair with ft.microvms.instances.<name>.shareSecrets on the host and a consumer of the keys such as ft.komodo.secrets.*. Enable it in a vms/<name>.";
+      description = "Wires sops-nix inside a microVM guest so it can decrypt secrets from the consumer's sops tree, which the host shares in read-only at /var/secrets. The guest keeps its decryption identities on their own persistent volume (a post-quantum age identity, see `usePQ`, and an ed25519 SSH host key), sshd is enabled so the recipient can be fetched for the one-time .sops.yaml bootstrap, and the shared secrets are mounted. Pair with ft.microvms.instances.<name>.shareSecrets on the host and a consumer of the keys such as ft.komodo.secrets.*. Enable it in a vms/<name>.";
     };
 
     sopsFile = lib.mkOption {
@@ -50,14 +77,34 @@ in
       description = "How often the guest checks the shared sops file for changes. A secret-only edit on the host doesn't change the guest's build, so the guest is neither rebuilt nor restarted by a host switch; when the file's hash changes, the guest re-runs activation, which re-decrypts its secrets and restarts any units that list them in restartUnits. A systemd OnUnitActiveSec time span.";
     };
 
+    usePQ = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Decrypts with a post-quantum (hybrid ML-KEM-768 + X25519) age identity. On activation, before any secret is decrypted, the guest generates one at `/var/lib/ssh/age-pq.key` on its persistent key volume if it isn't there yet, and writes its public `age1pq1…` recipient to `/var/lib/ssh/age-pq.pub` (and to the console when first generated, so it shows in the host's `journalctl -u microvm@<name>`). Fetch it with `ssh <guest> cat /var/lib/ssh/age-pq.pub` and put it in `.sops.yaml` instead of the recipient derived from the SSH host key via ssh-keyscan, which can only ever be classical X25519. The SSH host key stays a decryption identity, so files not yet re-keyed keep working. Turning this off also requires `ft.vmSecrets.allowClassical`.";
+    };
+
+    allowClassical = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Acknowledges running `ft.vmSecrets` without a post-quantum identity, and is required to set `ft.vmSecrets.usePQ = false`. The guest's only recipient is then the classical X25519 one derived from its SSH host key, so its secrets file is open to anyone who keeps a copy of it until quantum computers can break X25519.";
+    };
+
     sshKeyVolumeSize = lib.mkOption {
       type = lib.types.int;
       default = 16;
-      description = "Size, in MiB, of the persistent volume that stores the guest's ed25519 SSH host key — the sops age identity. A host key is tiny, so the default is ample.";
+      description = "Size, in MiB, of the persistent volume that stores the guest's sops decryption identities (the post-quantum age identity and the ed25519 SSH host key). Both are tiny, so the default is ample.";
     };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        # Deliberate friction, mirroring ft.sops.allowClassical.
+        assertion = cfg.usePQ || cfg.allowClassical;
+        message = "ft.vmSecrets.usePQ = false leaves this guest with only a classical X25519 sops recipient, so its secrets can be decrypted by anyone who keeps a copy of the encrypted file once X25519 is broken. If that is really intended, also set ft.vmSecrets.allowClassical = true.";
+      }
+    ];
+
     # Persistent volume for the guest's ed25519 host key. Left unwrapped so it
     # merges (concatenates) with the guest's own microvm.volumes.
     microvm.volumes = [
@@ -94,9 +141,9 @@ in
     };
     boot.initrd.availableKernelModules = [ "virtiofs" ];
 
-    # Persist the guest's ed25519 host key so it stays a stable age recipient.
-    # sshd generates it on first boot and serves the public key to ssh-keyscan
-    # for the one-time recipient bootstrap into var/secrets/.sops.yaml.
+    # Persist the guest's ed25519 host key so it stays a stable decryption
+    # identity (and, with usePQ off, the age recipient ssh-keyscan reads for the
+    # one-time .sops.yaml bootstrap). sshd also serves the PQ recipient fetch.
     services.openssh = {
       enable = lib.mkDefault true;
       # Unwrapped so a vms/<name> can add its own host keys and have them merge.
@@ -149,10 +196,40 @@ in
       };
     };
 
+    # Post-quantum identity: generated before sops decrypts (same logic as
+    # ft.sops.usePQ in modules/nixos/system/sops.nix), from an activation script
+    # or a systemd unit depending on how sops-nix installs secrets.
+    system.activationScripts = lib.mkIf (cfg.usePQ && !config.sops.useSystemdActivation) (
+      {
+        ft-vm-secrets-pq-identity = lib.stringAfter [ "specialfs" ] ensurePQIdentity;
+      }
+      // lib.optionalAttrs (regularSecrets != { }) {
+        setupSecrets.deps = [ "ft-vm-secrets-pq-identity" ];
+      }
+    );
+
+    systemd.services.ft-vm-secrets-pq-identity =
+      lib.mkIf (cfg.usePQ && config.sops.useSystemdActivation)
+        {
+          description = "Ensure the guest's post-quantum sops age identity exists";
+          wantedBy = [ "sops-install-secrets.service" ];
+          before = [ "sops-install-secrets.service" ];
+          unitConfig = {
+            DefaultDependencies = "no";
+            RequiresMountsFor = [ "/var/lib/ssh" ];
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = ensurePQIdentity;
+        };
+
     sops = {
       defaultSopsFile = lib.mkDefault "/var/secrets/${cfg.sopsFile}";
       validateSopsFiles = lib.mkDefault false;
       age.sshKeyPaths = [ hostKey ];
+      age.keyFile = lib.mkIf cfg.usePQ (lib.mkDefault pqKey);
       gnupg.sshKeyPaths = [ ];
     };
   };

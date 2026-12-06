@@ -2404,6 +2404,19 @@ string
 
 Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's SSH host key. Turn on `ft.sops.useTPM` or `ft.sops.useYubikey` instead if you'd rather decrypt with a hardware token.
 
+### ft.sops.allowClassical
+
+Acknowledges running `ft.sops` without a post-quantum identity, and is required to set `ft.sops.usePQ = false`. Without one, the only recipients this machine can have are classical (X25519 from the SSH host key, or P-256 from the TPM/YubiKey plugins), so every secrets file it can decrypt is open to anyone who keeps a copy of it until quantum computers can break those curves.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Declared by:*
+- [modules/nixos/system/sops.nix](system/sops.nix)
+
 ### ft.sops.enable
 
 Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's SSH host key. Turn on `ft.sops.useTPM` or `ft.sops.useYubikey` instead if you'd rather decrypt with a hardware token.
@@ -2415,6 +2428,19 @@ boolean
 `false`
 
 *Example:*
+`true`
+
+*Declared by:*
+- [modules/nixos/system/sops.nix](system/sops.nix)
+
+### ft.sops.usePQ
+
+Decrypts with a post-quantum (hybrid ML-KEM-768 + X25519) age identity. On activation, before any secret is decrypted, an identity is generated into `/var/lib/sops-nix/key.txt` if that file doesn't already hold one (it is appended, so a TPM or YubiKey plugin identity in the same file is kept), and its public `age1pq1…` recipient is written to `/var/lib/sops-nix/key.pub`. Put that recipient in `.sops.yaml` instead of the one derived from the SSH host key: an SSH host key can only ever yield a classical X25519 recipient, and encrypted files in a git repo can be copied today and decrypted once X25519 is broken. The SSH host key stays a decryption identity, so files not yet re-keyed keep working. Turning this off also requires `ft.sops.allowClassical`.
+
+*Type:*
+boolean
+
+*Default:*
 `true`
 
 *Declared by:*

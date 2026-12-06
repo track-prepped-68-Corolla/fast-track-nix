@@ -38,14 +38,16 @@ in
       }
     ];
 
-    # The bundled justfiles shell out to these at runtime: ssh-to-age and sops
-    # for bootstrap secrets-init / tailscale-init / git-init, jq for the
+    # The bundled justfiles shell out to these at runtime: age (age-keygen -pq),
+    # ssh-to-age and sops for bootstrap secrets-init / capture / tailscale-init /
+    # git-init, jq for the
     # bulk-drive (drives.just) recipes, and colmena for the fleet.just recipe.
     # They are not guaranteed on PATH from anywhere else (sops is only pulled in
     # when ft.sops is enabled), so ship them with the CLI itself rather than
     # letting recipes fail mid-run.
     environment.systemPackages = [
       pkgs.just
+      pkgs.age
       pkgs.ssh-to-age
       pkgs.sops
       pkgs.jq
