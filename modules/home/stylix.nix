@@ -102,6 +102,12 @@ in
 
       stylix = {
         enable = true;
+        # The framework tracks Stylix master and Home Manager master together.
+        # After each NixOS branch-off, HM master bumps its release (e.g. 27.05)
+        # before Stylix's own release string catches up, so the check warns on
+        # every switch even though the pins are meant to match. mkDefault so a
+        # consumer pinning release branches can turn the check back on.
+        enableReleaseChecks = lib.mkDefault false;
         image = cfgTheme.wallpaper;
         base16Scheme = cfgTheme.schemePath;
 
