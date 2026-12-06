@@ -178,7 +178,7 @@ _: {
 | `ft.cosmicGreeter.enable` | cosmic-greeter display manager |
 | `ft.plasma.enable` | KDE Plasma 6 with SDDM |
 | `ft.gaming.enable` | Steam, GameMode, MangoHud, Proton tooling (protonup-qt, steamtinkerlaunch), goverlay, Heroic, Jovian-NixOS; set `enableLeanbackUI = true` for Steam Big Picture boot |
-| `ft.sops.enable` | sops-nix secret management via SSH host key (or TPM/YubiKey) |
+| `ft.sops.enable` | sops-nix secret management with a post-quantum age identity per host |
 | `ft.yubikey.enable` | YubiKey udev rules and pcscd |
 | `ft.keepass.enable` | KeePassXC as the system secret service |
 | `ft.printing.enable` | CUPS + Avahi network printing |

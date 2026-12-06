@@ -229,9 +229,8 @@ secrets-init name:
     SECRETS_DIR="var/secrets"
     SOPS_YAML="${SECRETS_DIR}/.sops.yaml"
     mkdir -p "$TMPDIR" "$SECRETS_DIR"
-    if [ ! -f "${TMPDIR}/ssh_host_ed25519_key" ]; then
-      ssh-keygen -t ed25519 -N "" -f "${TMPDIR}/ssh_host_ed25519_key" -C "root@${NAME}"
-    fi
+    # No SSH host key is pre-generated: it only ever existed to derive a
+    # classical sops recipient. The installed host creates its own on first boot.
     # sops recipient: a post-quantum (ML-KEM-768 + X25519) age identity, staged
     # at the path ft.sops.usePQ reads (deploy ships ${TMPDIR} via --extra-files).
     # Not derived from the SSH host key: that can only yield classical X25519.
@@ -513,17 +512,18 @@ deploy name ip:
     # Bundle this repo onto the target's @src subvolume (mounted at /src) so
     # ft.repoPath (set to /src/<name> by git-init) resolves to a real, persistent
     # location once the target is installed — see disko-btrfs.nix.
+    # Tracked files + .git only (lib/common.sh stage_repo).
     REPO_NAME="$(basename "$PWD")"
-    mkdir -p "${TMPDIR}/src"
-    rm -rf "${TMPDIR}/src/${REPO_NAME}"
-    cp -a "$PWD" "${TMPDIR}/src/${REPO_NAME}"
-    if [ -f "${TMPDIR}/ssh_host_ed25519_key" ]; then
-      mkdir -p "${TMPDIR}/etc/ssh"
-      cp "${TMPDIR}/ssh_host_ed25519_key"     "${TMPDIR}/etc/ssh/"
-      cp "${TMPDIR}/ssh_host_ed25519_key.pub" "${TMPDIR}/etc/ssh/"
-    fi
+    stage_repo "$PWD" "${TMPDIR}/src/${REPO_NAME}"
+    # --extra-files copies ${TMPDIR} onto the target's / verbatim, so nothing
+    # may sit at its root: move a key pair staged by an older secrets-init.
+    stage_legacy_host_key "$TMPDIR"
     # nixos_anywhere prefers an installed binary, else `nix run` (see common.sh).
     nixos_anywhere --flake ".#${NAME}" --extra-files "${TMPDIR}" "root@${IP}"
+    # Installed: the host now holds its own sops identity. Shred the staged copy
+    # (a failed install exits above and keeps it for the retry).
+    scrub_staging "$TMPDIR"
+    echo ":: Removed staged secrets in ${TMPDIR} ::"
     # Push the snowflakes (facter, disk, sops recipient) committed above so git
     # authoritatively reproduces ${NAME} — never silently local. Warns, does not
     # fail, if the operator has no push access.
@@ -558,17 +558,17 @@ deploy-local name:
     # Bundle this repo onto the target's @src subvolume (mounted at /src) so
     # ft.repoPath (set to /src/<name> by git-init) resolves to a real, persistent
     # location once the target is installed — see disko-btrfs.nix.
+    # Tracked files + .git only (lib/common.sh stage_repo).
     REPO_NAME="$(basename "$PWD")"
-    mkdir -p "${TMPDIR}/src"
-    rm -rf "${TMPDIR}/src/${REPO_NAME}"
-    cp -a "$PWD" "${TMPDIR}/src/${REPO_NAME}"
-    if [ -f "${TMPDIR}/ssh_host_ed25519_key" ]; then
-      mkdir -p "${TMPDIR}/etc/ssh"
-      cp "${TMPDIR}/ssh_host_ed25519_key"     "${TMPDIR}/etc/ssh/"
-      cp "${TMPDIR}/ssh_host_ed25519_key.pub" "${TMPDIR}/etc/ssh/"
-    fi
+    stage_repo "$PWD" "${TMPDIR}/src/${REPO_NAME}"
+    # --extra-files copies ${TMPDIR} onto the target's / verbatim, so nothing
+    # may sit at its root: move a key pair staged by an older secrets-init.
+    stage_legacy_host_key "$TMPDIR"
     # nixos_anywhere prefers an installed binary, else `nix run` (see common.sh).
     nixos_anywhere --flake ".#${NAME}" --phases disko,install --no-reboot --extra-files "${TMPDIR}" root@localhost
+    # Installed: shred the staged sops identity (kept on failure for a retry).
+    scrub_staging "$TMPDIR"
+    echo ":: Removed staged secrets in ${TMPDIR} ::"
     # Try to push the snowflakes committed above. A live-ISO/self-provisioned host
     # usually has no push access — git_push_branch then warns (with the `ft capture`
     # pointer) instead of failing, so they can be captured later from an operator.

@@ -38,7 +38,7 @@
 - [ft.printing](#ftprinting) — Starts CUPS along with a virtual PDF printer (CUPS-PDF) and Avahi for finding network printers via mDNS/Bonjour. Turn either piece off with `enableVirtualPdfPrinter` or `enableNetworkDiscovery`, and add hardware drivers via `extraDrivers`.
 - [ft.rclone](#ftrclone) — Installs rclone and FUSE for the whole system and allows FUSE mounts to be shared with other users, so a per-user rclone mount service can expose a cloud drive (like Google Drive) at the configured mount point.
 - [ft.repoPath](#ftrepopath) — Absolute path to your consumer repo on disk. Set this in your machine's config file.
-- [ft.sops](#ftsops) — Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's SSH host key. Turn on `ft.sops.useTPM` or `ft.sops.useYubikey` instead if you'd rather decrypt with a hardware token.
+- [ft.sops](#ftsops) — Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's post-quantum age identity (`ft.sops.usePQ`, on by default). Hardware-token identities (`ft.sops.useTPM` / `ft.sops.useYubikey`) are classical, so a file encrypted to them is only as strong as that recipient.
 - [ft.steamConfig](#ftsteamconfig) — Turns on steam-config-nix, which lets you declare Steam launch options, per-game compatibility-tool choices, and shortcuts for non-Steam games in your configuration instead of clicking through Steam's UI. Once enabled, configure individual games under programs.steam.config.apps and programs.steam.config.nonSteamApps.
 - [ft.tailscale](#fttailscale) — Joins the machine to a Tailscale mesh network, trusts the tailscale0 interface in the firewall, and installs the Trayscale tray app. Set `ft.tailscale.useRoutingFeatures = "server"` to run this machine as an exit node.
 - [ft.users](#ftusers) — Creates sudo users from `superUsers` and regular unprivileged users from `normalUsers`; everyone gets zsh as their shell and membership in the common hardware/service groups. The dedicated admin account is handled separately by the `ft.admin` module.
@@ -2493,7 +2493,7 @@ string
 
 ## ft.sops
 
-Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's SSH host key. Turn on `ft.sops.useTPM` or `ft.sops.useYubikey` instead if you'd rather decrypt with a hardware token.
+Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's post-quantum age identity (`ft.sops.usePQ`, on by default). Hardware-token identities (`ft.sops.useTPM` / `ft.sops.useYubikey`) are classical, so a file encrypted to them is only as strong as that recipient.
 
 ### ft.sops.allowClassical
 
@@ -2510,7 +2510,7 @@ boolean
 
 ### ft.sops.enable
 
-Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's SSH host key. Turn on `ft.sops.useTPM` or `ft.sops.useYubikey` instead if you'd rather decrypt with a hardware token.
+Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's post-quantum age identity (`ft.sops.usePQ`, on by default). Hardware-token identities (`ft.sops.useTPM` / `ft.sops.useYubikey`) are classical, so a file encrypted to them is only as strong as that recipient.
 
 *Type:*
 boolean
