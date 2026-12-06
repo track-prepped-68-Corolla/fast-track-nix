@@ -116,10 +116,13 @@ home-switch user="" arch="" profiles="":
     fi
 
     echo ":: Home Manager: ${ATTR} ::"
-    # -b backup: a first switch for a user commonly collides with dotfiles a
-    # desktop session already wrote (e.g. KDE's kdeglobals/kwinrc) before HM
-    # ever ran; renaming the conflict aside beats failing the switch outright.
-    home-manager switch -b backup --flake ".#${ATTR}"
+    # A switch commonly collides with dotfiles a desktop session already wrote
+    # (e.g. KDE's kdeglobals/kwinrc, ~/.gtkrc-2.0) outside HM; renaming the
+    # conflict aside beats failing the switch outright. -B (not -b backup) so a
+    # file rewritten on every login rotates through <file>.backup[.1-4] instead
+    # of aborting on "<file>.backup would be clobbered". FT_HM_BACKUP_KEEP
+    # overrides the default of 5 copies.
+    home-manager switch -B "bash {{justfile_directory()}}/lib/hm-backup.sh" --flake ".#${ATTR}"
 
     mkdir -p "$(dirname "$STATE")"
     printf '%s\n' "$ATTR" > "$STATE"
