@@ -181,7 +181,7 @@ let
     KOMODO_JWT_TTL=1-day
     KOMODO_MONITORING_INTERVAL=15-sec
     KOMODO_RESOURCE_POLL_INTERVAL=1-hr
-    KOMODO_DISABLE_USER_REGISTRATION=false
+    KOMODO_DISABLE_USER_REGISTRATION=${lib.boolToString (!cfg.allowRegistration)}
     KOMODO_ENABLE_NEW_USERS=false
     KOMODO_DISABLE_NON_ADMIN_CREATE=false
     KOMODO_TRANSPARENT_MODE=false
@@ -283,6 +283,12 @@ in
       type = lib.types.str;
       default = "http://localhost:9120";
       description = "The externally reachable URL for this Komodo Core instance, used for OAuth redirect URLs and suggested webhook addresses.";
+    };
+
+    allowRegistration = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether anyone who can reach Komodo Core may sign up for an account (KOMODO_DISABLE_USER_REGISTRATION). Off by default: the init admin account is created from the admin credentials, and further users can be added by an admin.";
     };
 
     serverName = lib.mkOption {

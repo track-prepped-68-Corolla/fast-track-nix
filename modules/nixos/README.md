@@ -1424,6 +1424,19 @@ string
 *Declared by:*
 - [modules/nixos/services/komodo.nix](services/komodo.nix)
 
+### ft.komodo.allowRegistration
+
+Whether anyone who can reach Komodo Core may sign up for an account (KOMODO_DISABLE_USER_REGISTRATION). Off by default: the init admin account is created from the admin credentials, and further users can be added by an admin.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Declared by:*
+- [modules/nixos/services/komodo.nix](services/komodo.nix)
+
 ### ft.komodo.autoApply.apiEnvSecret
 
 sops secret key holding an env-file with KOMODO_API_KEY and KOMODO_API_SECRET (create a Komodo API key once to populate this). Read by the auto-apply service to authenticate against Komodo's API.
