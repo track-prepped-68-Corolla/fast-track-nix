@@ -10,10 +10,10 @@
 #
 # Runs the upstream NetBird client (services.netbird, the `default` client:
 # `netbird` CLI, netbird.service, wt0 interface) against NetBird Cloud by
-# default. Self-hosting is a URL change: point managementUrl/adminUrl at your
-# own management server, switch, then re-enrol (`netbird down`, then
-# `netbird up` with a setup key from the new server). Peers are keyed to the
-# management server that enrolled them, so the move is one re-login per machine.
+# default. Self-hosting is a URL change: point managementUrl at your own
+# management server, switch, then re-enrol (`netbird down`, then `netbird up`
+# with a setup key from the new server). Peers are keyed to the management
+# server that enrolled them, so the move is one re-login per machine.
 #
 # Post-quantum: no option here yet. NetBird's Rosenpass integration is
 # deprecated upstream (v0.84.0) and its ML-KEM replacement is unreleased
@@ -22,6 +22,10 @@
 
 let
   cfg = config.ft.netbird;
+
+  # NetBird stores the management URL in config.json as a Go url.URL struct,
+  # not a string, so the URL is split into the fields the daemon reads.
+  urlParts = builtins.match "(https?)://([^/]+)(/.*)?" cfg.managementUrl;
 in
 {
   options.ft.netbird = {
@@ -42,18 +46,11 @@ in
       description = ''
         URL of the NetBird management server the client enrols with and takes
         its network map from. The default is NetBird Cloud. To move to a
-        self-hosted server, set this (and `adminUrl`) to your own, switch, then
-        re-enrol each machine: `netbird down`, then `netbird up` with a setup
+        self-hosted server, set this to your own, switch, then re-enrol each
+        machine: `netbird down`, then `netbird up` with a setup
         key issued by the new server (or update the `netbird/setupkey` sops
         secret when `autoJoin` is on).
       '';
-    };
-
-    adminUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "https://app.netbird.io:443";
-      example = "https://netbird.example.com:443";
-      description = "URL of the NetBird dashboard the client links to for interactive (SSO) login. Change it together with `managementUrl` when self-hosting.";
     };
 
     autoJoin = lib.mkOption {
@@ -78,6 +75,10 @@ in
         assertion = !cfg.autoJoin || config.ft.sops.enable;
         message = "ft.netbird.autoJoin requires ft.sops.enable = true";
       }
+      {
+        assertion = urlParts != null;
+        message = "ft.netbird.managementUrl must look like https://host[:port][/path], got: ${cfg.managementUrl}";
+      }
     ];
 
     services.netbird = {
@@ -89,12 +90,16 @@ in
       useRoutingFeatures = lib.mkDefault "client";
 
       clients.default = {
-        # NetBird keeps these in config.json as URL structs, so they are passed
-        # as the CLI/daemon environment (NB_<FLAG>) that `netbird up` reads.
-        environment = {
-          NB_MANAGEMENT_URL = cfg.managementUrl;
-          NB_ADMIN_URL = cfg.adminUrl;
+        # The daemon dials ManagementURL from config.json on boot (merged in
+        # from /etc/netbird/config.d by the upstream preStart, so a changed
+        # URL replaces the stored one on the next start); `netbird up` takes
+        # it from the NB_MANAGEMENT_URL flag environment.
+        config.ManagementURL = lib.optionalAttrs (urlParts != null) {
+          Scheme = builtins.elemAt urlParts 0;
+          Host = builtins.elemAt urlParts 1;
+          Path = if builtins.elemAt urlParts 2 == null then "" else builtins.elemAt urlParts 2;
         };
+        environment.NB_MANAGEMENT_URL = cfg.managementUrl;
 
         login = lib.mkIf cfg.autoJoin {
           enable = true;

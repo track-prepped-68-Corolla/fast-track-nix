@@ -2073,22 +2073,6 @@ absolute path
 
 Joins the machine to a NetBird mesh network (NetBird Cloud by default, or a self-hosted management server via `ft.netbird.managementUrl`), trusts the wt0 interface in the firewall, and installs the NetBird tray app.
 
-### ft.netbird.adminUrl
-
-URL of the NetBird dashboard the client links to for interactive (SSO) login. Change it together with `managementUrl` when self-hosting.
-
-*Type:*
-string
-
-*Default:*
-`"https://app.netbird.io:443"`
-
-*Example:*
-`"https://netbird.example.com:443"`
-
-*Declared by:*
-- [modules/nixos/services/netbird.nix](services/netbird.nix)
-
 ### ft.netbird.autoJoin
 
 Declares the `netbird/setupkey` sops secret and logs the client in
@@ -2142,8 +2126,8 @@ boolean
 
 URL of the NetBird management server the client enrols with and takes
 its network map from. The default is NetBird Cloud. To move to a
-self-hosted server, set this (and `adminUrl`) to your own, switch, then
-re-enrol each machine: `netbird down`, then `netbird up` with a setup
+self-hosted server, set this to your own, switch, then re-enrol each
+machine: `netbird down`, then `netbird up` with a setup
 key issued by the new server (or update the `netbird/setupkey` sops
 secret when `autoJoin` is on).
 
