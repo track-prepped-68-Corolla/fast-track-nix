@@ -28,6 +28,7 @@
 - [ft.microvms](#ftmicrovms)
 - [ft.moonlight](#ftmoonlight) — Runs a Moonlight-compatible stream host (Sunshine) for remote desktop use and low-latency game streaming, opening the necessary firewall ports by default. Clients connect using Moonlight or Artemis. Anyone streaming from this machine also needs to be a member of the `input` group for virtual-input emulation (gamepad/keyboard/mouse) to work.
 - [ft.mullet](#ftmullet) — Installs every package listed in the plain text file at `ft.mullet.sourcePath`, one package name per line. This lets you add or remove packages by editing a text file instead of touching Nix code. Any name that doesn't resolve to a real package is just skipped.
+- [ft.netbird](#ftnetbird) — Joins the machine to a NetBird mesh network (NetBird Cloud by default, or a self-hosted management server via `ft.netbird.managementUrl`), trusts the wt0 interface in the firewall, and installs the NetBird tray app.
 - [ft.nfs](#ftnfs) — Sets up NFS client mounts declared under `ft.nfs.mounts`. Each entry gives a `remotePath` (e.g. server:/share) and a `mountPoint`, and is mounted on demand — with a 10-minute idle timeout — via systemd's automount.
 - [ft.niri](#ftniri) — Turns on niri, a scrollable-tiling Wayland compositor, and registers it as a selectable login session. niri needs a display manager to present that session — pair it with `ft.cosmicGreeter` or `ft.plasma` (or any other display manager), whichever is already configured as the machine's primary one. Pair it with `ft.noctalia` for a bar/shell to run inside the session.
 - [ft.nixIndex](#ftnixindex) — Whether to enable nix-index with pre-built database and comma integration.
@@ -2067,6 +2068,96 @@ absolute path
 
 *Declared by:*
 - [modules/nixos/apps/mullet.nix](apps/mullet.nix)
+
+## ft.netbird
+
+Joins the machine to a NetBird mesh network (NetBird Cloud by default, or a self-hosted management server via `ft.netbird.managementUrl`), trusts the wt0 interface in the firewall, and installs the NetBird tray app.
+
+### ft.netbird.adminUrl
+
+URL of the NetBird dashboard the client links to for interactive (SSO) login. Change it together with `managementUrl` when self-hosting.
+
+*Type:*
+string
+
+*Default:*
+`"https://app.netbird.io:443"`
+
+*Example:*
+`"https://netbird.example.com:443"`
+
+*Declared by:*
+- [modules/nixos/services/netbird.nix](services/netbird.nix)
+
+### ft.netbird.autoJoin
+
+Declares the `netbird/setupkey` sops secret and logs the client in
+with it automatically on first boot instead of needing an interactive
+`netbird up`. Defaults to whatever `ft.sops.enable` is set to, so any
+machine that already has sops enabled joins automatically. Requires a
+`netbird/setupkey` value in the encrypted secrets file: a reusable
+setup key from the NetBird dashboard (Setup Keys). If that key expires
+or is revoked, rotate it and re-encrypt the secrets file, or newly
+built machines will not join.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Declared by:*
+- [modules/nixos/services/netbird.nix](services/netbird.nix)
+
+### ft.netbird.enable
+
+Joins the machine to a NetBird mesh network (NetBird Cloud by default, or a self-hosted management server via `ft.netbird.managementUrl`), trusts the wt0 interface in the firewall, and installs the NetBird tray app.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Example:*
+`true`
+
+*Declared by:*
+- [modules/nixos/services/netbird.nix](services/netbird.nix)
+
+### ft.netbird.enableTrayApp
+
+Installs the NetBird graphical tray application (`netbird-ui`) and its desktop entry.
+
+*Type:*
+boolean
+
+*Default:*
+`true`
+
+*Declared by:*
+- [modules/nixos/services/netbird.nix](services/netbird.nix)
+
+### ft.netbird.managementUrl
+
+URL of the NetBird management server the client enrols with and takes
+its network map from. The default is NetBird Cloud. To move to a
+self-hosted server, set this (and `adminUrl`) to your own, switch, then
+re-enrol each machine: `netbird down`, then `netbird up` with a setup
+key issued by the new server (or update the `netbird/setupkey` sops
+secret when `autoJoin` is on).
+
+*Type:*
+string
+
+*Default:*
+`"https://api.netbird.io:443"`
+
+*Example:*
+`"https://netbird.example.com:443"`
+
+*Declared by:*
+- [modules/nixos/services/netbird.nix](services/netbird.nix)
 
 ## ft.nfs
 
