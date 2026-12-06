@@ -8,6 +8,13 @@ is_age_recipient() {
   [[ "$1" =~ ^age1[0-9a-z]{55,}$ ]]
 }
 
+# True if $1 is a post-quantum (hybrid ML-KEM-768 + X25519) age recipient.
+# Classical X25519 (age1…) and plugin recipients (age1yubikey1…, age1tpm1…) are
+# not: a file encrypted to any of them is only as strong as that curve.
+is_pq_age_recipient() {
+  [[ "$1" =~ ^age1pq1[0-9a-z]{100,}$ ]]
+}
+
 # Echo the age recipient anchored to "&<name>" in a .sops.yaml, or nothing.
 # Matches the YAML-anchor form used by secrets-init: `- &<name> age1...`.
 sops_host_recipient() {

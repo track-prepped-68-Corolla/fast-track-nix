@@ -220,7 +220,7 @@ add-machine name ip user="example":
     # since the early-return above would silently skip this on every retry.
     just --justfile "{{justfile()}}" --working-directory "$FT_REPO" generate-facts "${NAME}" "${IP}"
 
-# Generate SSH host key + derive age pubkey; create var/secrets/.sops.yaml if absent.
+# Generate SSH host key + post-quantum sops age identity; create var/secrets/.sops.yaml if absent.
 secrets-init name:
     #!/usr/bin/env bash
     set -e
@@ -232,8 +232,16 @@ secrets-init name:
     if [ ! -f "${TMPDIR}/ssh_host_ed25519_key" ]; then
       ssh-keygen -t ed25519 -N "" -f "${TMPDIR}/ssh_host_ed25519_key" -C "root@${NAME}"
     fi
-    AGE_KEY=$(ssh-to-age < "${TMPDIR}/ssh_host_ed25519_key.pub")
-    echo ":: Age pubkey for ${NAME}: ${AGE_KEY} ::"
+    # sops recipient: a post-quantum (ML-KEM-768 + X25519) age identity, staged
+    # at the path ft.sops.usePQ reads (deploy ships ${TMPDIR} via --extra-files).
+    # Not derived from the SSH host key: that can only yield classical X25519.
+    PQ_KEY="${TMPDIR}/var/lib/sops-nix/key.txt"
+    if ! grep -qs '^AGE-SECRET-KEY-PQ-1' "$PQ_KEY"; then
+      mkdir -p "$(dirname "$PQ_KEY")"
+      (umask 077 && age-keygen -pq >> "$PQ_KEY")
+    fi
+    AGE_KEY=$(grep -m1 '^AGE-SECRET-KEY-PQ-1' "$PQ_KEY" | age-keygen -y)
+    echo ":: Age pubkey (post-quantum) for ${NAME}: ${AGE_KEY} ::"
     if [ ! -f "$SOPS_YAML" ]; then
       {
         printf 'keys:\n'
@@ -339,6 +347,8 @@ capture name ip user="admin":
     set -euo pipefail
     # shellcheck source=lib/common.sh
     source "{{justfile_directory()}}/lib/common.sh"
+    # shellcheck source=lib/preflight.sh
+    source "{{justfile_directory()}}/lib/preflight.sh"
     NAME="{{name}}"
     IP="{{ip}}"
     USER="{{user}}"
@@ -365,10 +375,17 @@ capture name ip user="admin":
     mv "$TMP" "machines/${NAME}/var/facter.json"
     trap - EXIT
 
-    # 2) sops age recipient — derive from the host's REAL ssh host key and check
-    #    it against var/secrets/.sops.yaml (verify-only).
-    if [ -f var/secrets/.sops.yaml ] && command -v ssh-to-age >/dev/null 2>&1; then
-      HOST_AGE=$(ssh "$REMOTE" 'cat /etc/ssh/ssh_host_ed25519_key.pub' | ssh-to-age || true)
+    # 2) sops age recipient — read the host's post-quantum recipient (written by
+    #    ft.sops.usePQ), falling back to deriving the classical one from its ssh
+    #    host key, and check it against var/secrets/.sops.yaml (verify-only).
+    if [ -f var/secrets/.sops.yaml ]; then
+      HOST_AGE=$(ssh "$REMOTE" 'cat /var/lib/sops-nix/key.pub 2>/dev/null' || true)
+      if [ -z "$HOST_AGE" ] && command -v ssh-to-age >/dev/null 2>&1; then
+        HOST_AGE=$(ssh "$REMOTE" 'cat /etc/ssh/ssh_host_ed25519_key.pub' | ssh-to-age || true)
+      fi
+      if [ -n "$HOST_AGE" ] && ! is_pq_age_recipient "$HOST_AGE"; then
+        echo ":: WARN: ${NAME} has no post-quantum sops identity (/var/lib/sops-nix/key.pub) — enable ft.sops.usePQ and switch, then re-run capture. ::" >&2
+      fi
       if [ -n "$HOST_AGE" ] && ! grep -qF "$HOST_AGE" var/secrets/.sops.yaml; then
         echo ":: WARN: ${NAME}'s on-host sops recipient is not in var/secrets/.sops.yaml:" >&2
         echo "::         ${HOST_AGE}" >&2
@@ -441,6 +458,8 @@ _preflight name:
         fail "ft.sops.enable but var/secrets/.sops.yaml is missing — run 'ft secrets-init ${NAME}'."
       elif ! sops_recipient_ok var/secrets/.sops.yaml "$NAME"; then
         fail "ft.sops.enable but the &${NAME} recipient in var/secrets/.sops.yaml is a placeholder/invalid — secrets won't decrypt on first boot. Run 'ft secrets-init ${NAME}', paste the printed key over the placeholder, then '(cd var/secrets && sops updatekeys <files>)'."
+      elif ! is_pq_age_recipient "$(sops_host_recipient var/secrets/.sops.yaml "$NAME")"; then
+        warn "the &${NAME} recipient in var/secrets/.sops.yaml is classical (X25519/P-256), not post-quantum (age1pq1…) — anyone keeping a copy of the encrypted files can decrypt them once those curves are broken. Run 'ft secrets-init ${NAME}' (or 'ft capture' on an installed host) and use the age1pq1 recipient it prints."
       fi
     fi
 

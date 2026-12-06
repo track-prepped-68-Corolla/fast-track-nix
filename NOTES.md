@@ -306,17 +306,23 @@ for a complete, CI-evaluated pair.
 
 ### One-time guest recipient bootstrap
 
-The guest's host key does not exist until the guest first boots, so bring the
+The guest's identity does not exist until the guest first boots, so bring the
 feature up in two phases (this mirrors how real machines onboard to sops):
 
 1. Enable `ft.vmSecrets` in the guest and `shareSecrets` on the host (leave the
    `ft.komodo.secrets.*` tiers off for now), then deploy. The guest boots and
-   generates its persistent ed25519 host key.
-2. Read the guest's host key and convert it to an age recipient:
+   generates its persistent post-quantum age identity (`ft.vmSecrets.usePQ`,
+   on by default) and ed25519 host key.
+2. Read the guest's post-quantum age recipient (it is also printed to the
+   guest console, i.e. the host's `journalctl -u microvm@<name>`, when first
+   generated):
 
    ```sh
-   ssh-keyscan <guest-ip> 2>/dev/null | ssh-to-age
+   ssh <guest> cat /var/lib/ssh/age-pq.pub
    ```
+
+   Don't use `ssh-keyscan <guest-ip> | ssh-to-age`: an SSH host key can only
+   yield a classical X25519 recipient.
 
 3. Add that recipient to a `creation_rule` for `komodo.yaml` in
    `var/secrets/.sops.yaml`, then create/encrypt the file:
