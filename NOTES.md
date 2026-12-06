@@ -121,7 +121,7 @@ komodo:
         PERIPHERY_PASSKEY=<value>
 ```
 
-Encrypt with your machine's age recipient (SSH host key or hardware token).
+Encrypt with your machine's post-quantum age recipient (`/var/lib/sops-nix/key.pub` on the host).
 Verify your `.sops.yaml` `creation_rules` covers `secrets/secrets.yaml`.
 
 ## Enabling the NixOS module

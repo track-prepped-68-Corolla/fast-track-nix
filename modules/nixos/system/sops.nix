@@ -54,7 +54,7 @@ in
 
   options.ft.sops = {
     enable = lib.mkEnableOption "sops-nix secret management" // {
-      description = "Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's SSH host key. Turn on `ft.sops.useTPM` or `ft.sops.useYubikey` instead if you'd rather decrypt with a hardware token.";
+      description = "Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's post-quantum age identity (`ft.sops.usePQ`, on by default). Hardware-token identities (`ft.sops.useTPM` / `ft.sops.useYubikey`) are classical, so a file encrypted to them is only as strong as that recipient.";
     };
     useTPM = lib.mkEnableOption "TPM2 for decryption via age-plugin-tpm" // {
       description = "Adds `age-plugin-tpm`, turns on the TPM2 subsystem, and points sops at the age identity in `/var/lib/sops-nix/key.txt`, which the TPM plugin fills in.";
