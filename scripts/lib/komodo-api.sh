@@ -127,9 +127,40 @@ komodo_ensure_sync() {
 # sync id or name.
 # Usage: komodo_run_sync <base> <key> <secret> <sync>
 komodo_run_sync() {
-  local base="$1" key="$2" secret="$3" sync="$4" body
+  local base="$1" key="$2" secret="$3" sync="$4" body update
   body=$(jq -nc --arg s "$sync" '{type:"RunSync",params:{sync:$s}}')
-  komodo_api "$base" "$key" "$secret" execute "$body" >/dev/null
+  update=$(komodo_api "$base" "$key" "$secret" execute "$body") || return 1
+  # RunSync is asynchronous: wait for it, so a deploy right after it (or the
+  # caller's exit) never races a sync that hasn't written the new config yet.
+  komodo_wait_update "$base" "$key" "$secret" "$update"
+}
+
+# Wait for the Update an /execute call returned to finish. Fails if it finished
+# unsuccessfully or is still running after the timeout; returns at once if the
+# response carries no update id.
+# Usage: komodo_wait_update <base> <key> <secret> <update-json>
+komodo_wait_update() {
+  local base="$1" key="$2" secret="$3" update="$4" id body status success
+  local tries=0 max="${KOMODO_WAIT_TRIES:-60}" delay="${KOMODO_WAIT_DELAY:-5}"
+  id=$(printf '%s' "$update" | jq -r '._id."$oid" // .id // empty' 2>/dev/null) || id=""
+  [ -n "$id" ] || return 0
+  body=$(jq -nc --arg i "$id" '{type:"GetUpdate",params:{id:$i}}')
+  while :; do
+    status=$(printf '%s' "$update" | jq -r '.status // empty')
+    if [ "$status" = "Complete" ]; then
+      success=$(printf '%s' "$update" | jq -r '.success')
+      [ "$success" != "false" ] && return 0
+      echo ":: Komodo update ${id} failed — see Komodo's Updates page. ::" >&2
+      return 1
+    fi
+    if [ "$tries" -ge "$max" ]; then
+      echo ":: Komodo update ${id} still ${status:-pending} after $((max * delay))s. ::" >&2
+      return 1
+    fi
+    tries=$((tries + 1))
+    sleep "$delay"
+    update=$(komodo_api "$base" "$key" "$secret" read "$body") || return 1
+  done
 }
 
 # Deploy a single Stack by name (or id). Used to force a redeploy that a sync's
