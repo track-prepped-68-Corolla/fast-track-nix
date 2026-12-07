@@ -1769,6 +1769,22 @@ Port the guest's Komodo Core listens on, used to build the API URL from the micr
 *Declared by:*
 - [modules/nixos/services/komodo-apply.nix](services/komodo-apply.nix)
 
+### ft.komodoApply.<name>.syncInterval
+
+How often to re-run the reconcile in the background (a systemd OnUnitActiveSec= interval), so a change merged into containers/ reaches Komodo without a host rebuild — the boot/rebuild run alone only fires when the host configuration changes. null runs it only at boot and on rebuilds.
+
+*Type:*
+null or string
+
+*Default:*
+`"15min"`
+
+*Example:*
+`"1h"`
+
+*Declared by:*
+- [modules/nixos/services/komodo-apply.nix](services/komodo-apply.nix)
+
 ## ft.limine
 
 Switches the boot loader to Limine and turns off systemd-boot, since having both active at once can leave the boot loader state in a confused mess.

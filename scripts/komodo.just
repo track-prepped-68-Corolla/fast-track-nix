@@ -101,9 +101,11 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
 # Force a Komodo Stack deploy over the API — the reliable path when a sync's
 # `deploy = true` does not redeploy a changed stack (Komodo #1120). With no
 # argument, deploys every stack named after a containers/*.yaml file.
-# Credentials as for komodo-apply (environment, else the ft.komodoApply
-# descriptor + sudo).
-@komodo-deploy stack="":
+# Runs komodo-apply first: a deploy uses the stack config Komodo already holds,
+# so without the sync a merged containers/ change (e.g. a new env var) would be
+# deployed stale. Credentials as for komodo-apply (environment, else the
+# ft.komodoApply descriptor + sudo).
+@komodo-deploy stack="": komodo-apply
     #!/usr/bin/env bash
     set -euo pipefail
     # shellcheck source=lib/komodo.sh
