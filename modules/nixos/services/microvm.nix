@@ -160,6 +160,13 @@
                 IPv4Forwarding = lib.mkDefault true;
                 DHCPServer = lib.mkDefault true;
               };
+              # Every guest address comes from a MAC-keyed static lease, so a
+              # lease remembered on disk can only ever be stale. Persisted, it
+              # outlives a guest whose MAC changed (renaming a VM re-derives its
+              # MAC) and keeps the address bound to the old client, so the
+              # server silently ignores the new guest's DHCP requests. Without
+              # persistence every reconfigure starts from the static leases alone.
+              dhcpServerConfig.PersistLeases = lib.mkDefault false;
               linkConfig.RequiredForOnline = lib.mkDefault "no";
             };
           }
