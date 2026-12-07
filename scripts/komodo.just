@@ -11,7 +11,8 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
 #   server:  the Komodo Server resource name Periphery connects as (default
 #            "Local", matching ft.ociStack / ft.dockervm's serverName default).
 #   account: the git account *alias configured in Komodo* for private-repo
-#            access; defaults to the repo owner. Pass account="" for a public
+#            access. Default "auto": none if the repo clones anonymously
+#            (public), else the repo owner. Pass "" to force none for a public
 #            repo — emits no git_account, so Komodo clones anonymously with no
 #            token needed.
 @komodo-sync server="Local" account="auto":
@@ -38,11 +39,10 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
     sync_name="${slug##*/}-stacks"
 
     account="{{account}}"
-    # Sentinel: the unspecified default ("auto") resolves to the repo owner; an
-    # explicit account="" is honored as "no git account", so a public repo emits
-    # no git_account and Komodo clones it anonymously (komodo_emit_* already omit
-    # git_account when it is empty).
-    [ "$account" = "auto" ] && account="${slug%%/*}"
+    # "auto" (the default): no git_account for a repo that clones anonymously
+    # (public), else the repo owner. An explicit value, including "", is kept.
+    # komodo_emit_* omit git_account when it is empty.
+    account=$(komodo_resolve_account "$account" "$host" "$slug")
 
     komodo_generate containers "$sync_name" "{{KOMODO_SYNC_FILE}}" \
       "{{server}}" "$host" "$account" "$slug" "$branch" > "{{KOMODO_SYNC_FILE}}"
@@ -59,8 +59,9 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
 # if set, otherwise from the /etc/ft/komodo/<instance>.env descriptor that
 # ft.komodoApply installs (the API key is read via sudo from its sops secret;
 # KOMODO_INSTANCE=<name> picks one when there are several).
-#   account: git account alias configured in Komodo; defaults to the repo owner.
-#            Pass account="" for a public repo — no git_account, anonymous clone.
+#   account: git account alias configured in Komodo. Default "auto": none if
+#            the repo clones anonymously (public), else the repo owner. Pass ""
+#            to force none (positional: `ft komodo-apply ""`).
 @komodo-apply account="auto":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -82,11 +83,10 @@ KOMODO_SYNC_FILE := "containers/komodo-sync.toml"
     host=$(komodo_git_host "$remote")
     sync_name="${slug##*/}-stacks"
     account="{{account}}"
-    # Sentinel: the unspecified default ("auto") resolves to the repo owner; an
-    # explicit account="" is honored as "no git account", so a public repo emits
-    # no git_account and Komodo clones it anonymously (komodo_emit_* already omit
-    # git_account when it is empty).
-    [ "$account" = "auto" ] && account="${slug%%/*}"
+    # "auto" (the default): no git_account for a repo that clones anonymously
+    # (public), else the repo owner. An explicit value, including "", is kept.
+    # komodo_emit_* omit git_account when it is empty.
+    account=$(komodo_resolve_account "$account" "$host" "$slug")
 
     config=$(jq -nc \
       --arg gp "$host" --arg ga "$account" --arg repo "$slug" --arg br "$branch" \
