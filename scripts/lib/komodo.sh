@@ -24,6 +24,26 @@ komodo_git_host() {
   printf '%s\n' "$url" | sed -E 's#^[a-z]+://##; s#^[^@]*@##; s#[:/].*$##'
 }
 
+# Resolve the git_account to give Komodo. An explicit value (including "" for
+# "none") is returned as-is. "auto" probes the repo over anonymous HTTPS: if it
+# clones without credentials (a public repo) there is no account, so Komodo
+# clones anonymously — naming an account Komodo holds no token for makes every
+# clone fail. Otherwise (private, or unreachable) fall back to the repo owner.
+# Credential helpers and prompts are disabled so a cached login can't make a
+# private repo look public.
+# Usage: komodo_resolve_account <account|auto> <host> <owner/repo>
+komodo_resolve_account() {
+  local account="$1" host="$2" slug="$3"
+  if [ "$account" != "auto" ]; then
+    printf '%s\n' "$account"
+  elif GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false timeout 20 \
+    git -c credential.helper= ls-remote --exit-code "https://${host}/${slug}" HEAD >/dev/null 2>&1; then
+    printf '\n'
+  else
+    printf '%s\n' "${slug%%/*}"
+  fi
+}
+
 # Derive a Komodo stack name from a compose file path: basename without its
 # extension (media.yaml -> media).
 # Usage: komodo_stack_name <path>
