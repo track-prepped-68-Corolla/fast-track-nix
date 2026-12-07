@@ -89,6 +89,13 @@ in
             description = "sops secret key holding KOMODO_API_KEY and KOMODO_API_SECRET as an env-file (KEY=VALUE lines), used to authenticate the host's komodo-apply call against the guest's Komodo API. Create a Komodo API key once to get these.";
           };
 
+          syncInterval = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = "15min";
+            example = "1h";
+            description = "How often to re-run the reconcile in the background (a systemd OnUnitActiveSec= interval), so a change merged into containers/ reaches Komodo without a host rebuild — the boot/rebuild run alone only fires when the host configuration changes. null runs it only at boot and on rebuilds.";
+          };
+
           port = lib.mkOption {
             type = lib.types.port;
             default = 9120;
@@ -128,24 +135,53 @@ in
       }
     ) enabled;
 
-    systemd.services = lib.mapAttrs' (
+    # Periodic re-run (syncInterval): a separate oneshot, because the boot unit
+    # is RemainAfterExit and a timer can't restart a unit that is still active.
+    systemd.timers = lib.mapAttrs' (
       name: c:
-      lib.nameValuePair "komodo-apply-${name}" {
-        description = "Reconcile ${name}'s Komodo with containers/ over the API (ft komodo-apply)";
-        after = [
-          "microvm@${name}.service"
-          "network-online.target"
-        ];
-        wants = [ "network-online.target" ];
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          EnvironmentFile = config.sops.secrets.${c.apiEnvSecret}.path;
-          Environment = [ "KOMODO_URL=${urlOf name}" ];
-          ExecStart = mkScript name;
+      lib.nameValuePair "komodo-apply-${name}-periodic" {
+        description = "Periodically reconcile ${name}'s Komodo with containers/";
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnBootSec = c.syncInterval;
+          OnUnitActiveSec = c.syncInterval;
+          RandomizedDelaySec = lib.mkDefault "1min";
         };
       }
-    ) enabled;
+    ) (lib.filterAttrs (_: c: c.syncInterval != null) enabled);
+
+    systemd.services =
+      lib.mapAttrs' (
+        name: c:
+        lib.nameValuePair "komodo-apply-${name}-periodic" {
+          description = "Periodic reconcile of ${name}'s Komodo with containers/ (ft komodo-apply)";
+          after = [ "microvm@${name}.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            EnvironmentFile = config.sops.secrets.${c.apiEnvSecret}.path;
+            Environment = [ "KOMODO_URL=${urlOf name}" ];
+            ExecStart = mkScript name;
+          };
+        }
+      ) (lib.filterAttrs (_: c: c.syncInterval != null) enabled)
+      // lib.mapAttrs' (
+        name: c:
+        lib.nameValuePair "komodo-apply-${name}" {
+          description = "Reconcile ${name}'s Komodo with containers/ over the API (ft komodo-apply)";
+          after = [
+            "microvm@${name}.service"
+            "network-online.target"
+          ];
+          wants = [ "network-online.target" ];
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            EnvironmentFile = config.sops.secrets.${c.apiEnvSecret}.path;
+            Environment = [ "KOMODO_URL=${urlOf name}" ];
+            ExecStart = mkScript name;
+          };
+        }
+      ) enabled;
   };
 }
