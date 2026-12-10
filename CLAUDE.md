@@ -138,6 +138,7 @@ All options are two levels deep: `ft.<feature>.enable`. Every `ft.*` option is a
 | `ft.tailscale` | Tailscale VPN client |
 | `ft.netbird` | NetBird mesh VPN client (NetBird Cloud by default, self-hosted management via `managementUrl`) |
 | `ft.virt` | Libvirt/QEMU, Incus, VMware host |
+| `ft.waydroid` | Waydroid Android container, optional pinned Android TV image, and the `ft-waydroid-app` cage launcher for non-Steam shortcuts |
 | `ft.nixIndex` | nix-index with pre-built database and comma integration |
 | `ft.cli` | The `ft` CLI helper, with an opt-in `repoFromCwd` mode that finds the consumer repo from the current directory instead of `ft.repoPath` |
 | `ft.users` | User management |
