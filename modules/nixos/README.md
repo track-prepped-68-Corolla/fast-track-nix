@@ -45,6 +45,7 @@
 - [ft.vendorHw](#ftvendorhw) — Installs and configures the right drivers, background services, and tools for whichever hardware brand is detected in the hardware report. Covers Lenovo Legion, Razer, MSI, Logitech, Corsair, OpenRGB, ASUS ROG/TUF, and handheld gaming devices.
 - [ft.vicinae](#ftvicinae) — Registers the upstream vicinae.cachix.org binary cache, so the Vicinae launcher (ft.vicinae.enable in Home Manager) doesn't have to compile its Qt6/C++ stack from source.
 - [ft.virt](#ftvirt) — Sets up virtual machine support with libvirt/KVM and virt-manager, and adds `ft.users.mainUser` to the libvirtd group so they can manage VMs. You can also turn on `ft.virt.enableVmwareHost` for VMware Workstation, `ft.virt.enableIncus` for Incus containers, and `ft.virt.enableSpiceUsbRedirection` to pass USB devices through to VMs.
+- [ft.waydroid](#ftwaydroid) — Runs Android apps in a Waydroid LXC container and installs `ft-waydroid-app <android.package>`, which opens a Waydroid session in a fullscreen cage window (usable as a Steam non-Steam shortcut in Gaming Mode) and launches that app. Exempt from booting Android in VM smoke tests (needs binder kernel support and a multi-gigabyte image download); the smoke test covers the host-side service and launcher.
 - [ft.wine](#ftwine) — Installs Bottles, Wine (the WOW64 build), and Winetricks so you can run Windows applications outside of Steam.
 - [ft.yubikey](#ftyubikey) — Installs YubiKey management tools (`yubikey-manager`, `yubico-piv-tool`, `pam_u2f`), turns on the `pcscd` smart-card service, and activates `ft.users.u2f` so YubiKeys can be used for login. Set each user's FIDO2 credentials with `ft.users.u2f.mappings` in your machine config.
 
@@ -3043,6 +3044,105 @@ boolean
 
 *Declared by:*
 - [modules/nixos/system/virt.nix](system/virt.nix)
+
+## ft.waydroid
+
+Runs Android apps in a Waydroid LXC container and installs `ft-waydroid-app <android.package>`, which opens a Waydroid session in a fullscreen cage window (usable as a Steam non-Steam shortcut in Gaming Mode) and launches that app. Exempt from booting Android in VM smoke tests (needs binder kernel support and a multi-gigabyte image download); the smoke test covers the host-side service and launcher.
+
+### ft.waydroid.apks
+
+APK files that `ft-waydroid-app` installs into the user's Android container the first time it starts a session after each one changes. Apps that update themselves (e.g. app stores) are only installed, never downgraded back, on later sessions.
+
+*Type:*
+list of absolute path
+
+*Default:*
+`[ ]`
+
+*Example:*
+`[
+  (pkgs.fetchurl {
+    url = "https://f-droid.org/repo/com.aurora.store_76.apk";
+    hash = "sha256-...";
+  })
+]
+`
+
+*Declared by:*
+- [modules/nixos/apps/waydroid.nix](apps/waydroid.nix)
+
+### ft.waydroid.enable
+
+Runs Android apps in a Waydroid LXC container and installs `ft-waydroid-app <android.package>`, which opens a Waydroid session in a fullscreen cage window (usable as a Steam non-Steam shortcut in Gaming Mode) and launches that app. Exempt from booting Android in VM smoke tests (needs binder kernel support and a multi-gigabyte image download); the smoke test covers the host-side service and launcher.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Example:*
+`true`
+
+*Declared by:*
+- [modules/nixos/apps/waydroid.nix](apps/waydroid.nix)
+
+### ft.waydroid.gapps
+
+Use the Google Apps build of the Android TV image (Play Store, Google TV components) instead of the vanilla one. Signing in to Google needs a one-time Play Protect certification of the device. Only applies when `image` is `androidtv`.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Declared by:*
+- [modules/nixos/apps/waydroid.nix](apps/waydroid.nix)
+
+### ft.waydroid.image
+
+Which Android image to run. `lineage` keeps upstream Waydroid's flow (run `sudo waydroid init` once to download LineageOS). `androidtv` pins a WayDroid-ATV Android TV build (x86_64 only) and initialises Waydroid with it automatically at boot.
+
+*Type:*
+one of "lineage", "androidtv"
+
+*Default:*
+`"lineage"`
+
+*Declared by:*
+- [modules/nixos/apps/waydroid.nix](apps/waydroid.nix)
+
+### ft.waydroid.launcher
+
+The `ft-waydroid-app` launcher (also on the system PATH). Run as `ft-waydroid-app <android.package>` to open that app, or with no argument for the full Android UI.
+
+*Type:*
+package
+
+*Default:*
+`the generated ft-waydroid-app wrapper`
+
+*Declared by:*
+- [modules/nixos/apps/waydroid.nix](apps/waydroid.nix)
+
+### ft.waydroid.properties
+
+Android system properties written into waydroid.cfg's `[properties]` section and merged into the container's build properties. Replaces that whole section, so hand-made edits there are overwritten when this set changes.
+
+*Type:*
+attribute set of string
+
+*Default:*
+`{ }`
+
+*Example:*
+`{
+  "atv.setup.bt_remote_pairing" = "false";
+}`
+
+*Declared by:*
+- [modules/nixos/apps/waydroid.nix](apps/waydroid.nix)
 
 ## ft.wine
 
