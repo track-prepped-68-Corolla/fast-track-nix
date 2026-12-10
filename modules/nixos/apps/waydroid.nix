@@ -57,19 +57,21 @@ let
     pkgs.runCommand "waydroid-androidtv-${atv.release}-images"
       {
         nativeBuildInputs = [ pkgs.unzip ];
-        system = pkgs.fetchurl {
+        # Not `system`/`vendor`: `system` is a reserved derivation attribute
+        # (the build platform), so "$system" would be "x86_64-linux".
+        systemZip = pkgs.fetchurl {
           url = "${atv.base}/system/waydroid_tv_x86_64/${atv.system.file}";
           inherit (atv.system) hash;
         };
-        vendor = pkgs.fetchurl {
+        vendorZip = pkgs.fetchurl {
           url = "${atv.base}/vendor/waydroid_tv_x86_64/${atv.vendor.file}";
           inherit (atv.vendor) hash;
         };
       }
       ''
         mkdir -p $out
-        unzip -j "$system" system.img -d $out
-        unzip -j "$vendor" vendor.img -d $out
+        unzip -j "$systemZip" system.img -d $out
+        unzip -j "$vendorZip" vendor.img -d $out
       '';
 
   useAtv = cfg.image == "androidtv";
