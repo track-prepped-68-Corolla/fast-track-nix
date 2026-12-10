@@ -130,6 +130,32 @@ let
     echo ${initStamp} > "$stamp"
   '';
 
+  # Root half of the launcher: `waydroid shell` needs root, the session user
+  # starts this via the polkit rule below. Prefers the TV (LEANBACK_LAUNCHER)
+  # entry, then the phone one. lxc-attach passes argv through without a
+  # shell, and the name is validated besides.
+  launchScript = pkgs.writeShellScript "ft-waydroid-launch" ''
+    set -eu
+    pkg=$1
+    case "$pkg" in
+      "" | *[!A-Za-z0-9_.]*)
+        echo "invalid package name: $pkg" >&2
+        exit 2
+        ;;
+    esac
+    for category in LEANBACK_LAUNCHER LAUNCHER; do
+      component=$(${waydroid}/bin/waydroid shell -- cmd package resolve-activity --brief \
+        -a android.intent.action.MAIN -c "android.intent.category.$category" "$pkg" | tail -n 1)
+      case "$component" in
+        "$pkg"/*)
+          exec ${waydroid}/bin/waydroid shell -- am start -n "$component"
+          ;;
+      esac
+    done
+    echo "$pkg has no launchable activity" >&2
+    exit 1
+  '';
+
   # Runs inside cage. `waydroid session start` stays in the foreground for the
   # session's lifetime, so it anchors cage: when it ends, cage exits.
   sessionScript = pkgs.writeShellScript "ft-waydroid-session" ''
@@ -175,7 +201,9 @@ let
     done <${apkList}
 
     if [ -n "$pkg" ]; then
-      "$wd" app launch "$pkg"
+      # Not `waydroid app launch`: it only follows the phone LAUNCHER entry,
+      # which Android TV apps often lack, and exits 0 when it fails.
+      ${config.systemd.package}/bin/systemctl start "ft-waydroid-launch@$pkg.service"
     else
       "$wd" show-full-ui
     fi
@@ -276,5 +304,26 @@ in
         ExecStart = initScript;
       };
     };
+
+    systemd.services."ft-waydroid-launch@" = {
+      description = "Launch Android app %i in the Waydroid session";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${launchScript} %i";
+      };
+    };
+
+    # Let the local, active session user (the one ft-waydroid-app runs as)
+    # start only the launch units above, without a password.
+    security.polkit.extraConfig = ''
+      polkit.addRule(function (action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            action.lookup("verb") == "start" &&
+            action.lookup("unit").indexOf("ft-waydroid-launch@") == 0 &&
+            subject.local && subject.active) {
+          return polkit.Result.YES;
+        }
+      });
+    '';
   };
 }
