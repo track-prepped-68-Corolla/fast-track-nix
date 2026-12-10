@@ -229,6 +229,11 @@ in
     ];
 
     virtualisation.waydroid.enable = lib.mkDefault true;
+    # waydroid-net.sh defaults to legacy iptables, which needs the ip_tables
+    # kernel module; recent kernels (e.g. 6.18) no longer ship it, so the
+    # container network fails and the session dies on start. The nftables
+    # build works on every kernel nixpkgs supports.
+    virtualisation.waydroid.package = lib.mkDefault pkgs.waydroid-nftables;
 
     environment.etc = lib.optionalAttrs useAtv {
       "waydroid-extra/images/system.img".source = "${atvImages}/system.img";
