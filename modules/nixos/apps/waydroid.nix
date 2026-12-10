@@ -75,6 +75,15 @@ let
       '';
 
   useAtv = cfg.image == "androidtv";
+  # "<apk> <package name>" per declared APK, the name read at build time so
+  # the session can check that an install actually happened.
+  apkList = pkgs.runCommand "ft-waydroid-apks" { nativeBuildInputs = [ pkgs.aapt ]; } (
+    lib.concatMapStrings (apk: ''
+      echo "${apk} $(aapt2 dump packagename ${apk})" >>$out
+    '') cfg.apks
+    + "touch $out\n"
+  );
+
   propertiesFile = pkgs.writeText "waydroid-properties.json" (builtins.toJSON cfg.properties);
   # Re-run init whenever the image or the declared properties change.
   imageTag = lib.optionalString useAtv "${atvImages}";
@@ -121,6 +130,32 @@ let
     echo ${initStamp} > "$stamp"
   '';
 
+  # Root half of the launcher: `waydroid shell` needs root, the session user
+  # starts this via the polkit rule below. Prefers the TV (LEANBACK_LAUNCHER)
+  # entry, then the phone one. lxc-attach passes argv through without a
+  # shell, and the name is validated besides.
+  launchScript = pkgs.writeShellScript "ft-waydroid-launch" ''
+    set -eu
+    pkg=$1
+    case "$pkg" in
+      "" | *[!A-Za-z0-9_.]*)
+        echo "invalid package name: $pkg" >&2
+        exit 2
+        ;;
+    esac
+    for category in LEANBACK_LAUNCHER LAUNCHER; do
+      component=$(${waydroid}/bin/waydroid shell -- cmd package resolve-activity --brief \
+        -a android.intent.action.MAIN -c "android.intent.category.$category" "$pkg" | tail -n 1)
+      case "$component" in
+        "$pkg"/*)
+          exec ${waydroid}/bin/waydroid shell -- am start -n "$component"
+          ;;
+      esac
+    done
+    echo "$pkg has no launchable activity" >&2
+    exit 1
+  '';
+
   # Runs inside cage. `waydroid session start` stays in the foreground for the
   # session's lifetime, so it anchors cage: when it ends, cage exits.
   sessionScript = pkgs.writeShellScript "ft-waydroid-session" ''
@@ -131,26 +166,44 @@ let
     "$wd" session start &
     session=$!
 
-    # `app list` only answers once Android has booted and its platform
-    # service is reachable.
+    # Wait for Android to finish booting: the package manager is only
+    # reliable once sys.boot_completed is set.
     for _ in $(seq 180); do
-      if [ -n "$("$wd" app list 2>/dev/null)" ]; then break; fi
+      if [ "$("$wd" prop get sys.boot_completed 2>/dev/null)" = 1 ]; then break; fi
       kill -0 "$session" 2>/dev/null || exit 1
       sleep 1
     done
 
+    installed() { "$wd" app list 2>/dev/null | grep -qxF "packageName: $1"; }
+
     # Install each declared APK once. The marker is the APK's store basename,
     # which embeds its hash, so a new version installs again (as an update).
-    state="''${XDG_STATE_HOME:-$HOME/.local/state}/ft-waydroid/apks"
-    mkdir -p "$state"
-    for apk in ${lib.escapeShellArgs cfg.apks}; do
-      marker="$state/$(basename "$apk")"
-      [ -e "$marker" ] && continue
-      "$wd" app install "$apk" && touch "$marker"
-    done
+    # `waydroid app install` exits 0 even when the install fails, so success
+    # is checked against the package list and the marker only written then;
+    # a marker whose package is missing is ignored, so a failed install retries.
+    state="''${XDG_STATE_HOME:-$HOME/.local/state}/ft-waydroid"
+    mkdir -p "$state/apks"
+    while read -r apk name; do
+      marker="$state/apks/$(basename "$apk")"
+      [ -e "$marker" ] && installed "$name" && continue
+      for _ in 1 2 3; do
+        "$wd" app install "$apk" >>"$state/install.log" 2>&1
+        for _ in $(seq 30); do
+          installed "$name" && break 2
+          sleep 1
+        done
+      done
+      if installed "$name"; then
+        touch "$marker"
+      else
+        echo "$(date -Is) failed to install $name from $apk" >>"$state/install.log"
+      fi
+    done <${apkList}
 
     if [ -n "$pkg" ]; then
-      "$wd" app launch "$pkg"
+      # Not `waydroid app launch`: it only follows the phone LAUNCHER entry,
+      # which Android TV apps often lack, and exits 0 when it fails.
+      ${config.systemd.package}/bin/systemctl start "ft-waydroid-launch@$pkg.service"
     else
       "$wd" show-full-ui
     fi
@@ -251,5 +304,26 @@ in
         ExecStart = initScript;
       };
     };
+
+    systemd.services."ft-waydroid-launch@" = {
+      description = "Launch Android app %i in the Waydroid session";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${launchScript} %i";
+      };
+    };
+
+    # Let the local, active session user (the one ft-waydroid-app runs as)
+    # start only the launch units above, without a password.
+    security.polkit.extraConfig = ''
+      polkit.addRule(function (action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            action.lookup("verb") == "start" &&
+            action.lookup("unit").indexOf("ft-waydroid-launch@") == 0 &&
+            subject.local && subject.active) {
+          return polkit.Result.YES;
+        }
+      });
+    '';
   };
 }
