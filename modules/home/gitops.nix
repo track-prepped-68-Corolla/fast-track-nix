@@ -94,6 +94,10 @@ let
               if ${pkgs.home-manager}/bin/home-manager switch --flake "$repo_path#$flake_attr"; then
                 log "switch to $tip succeeded"
                 echo "$tip" > "$applied_file"
+                # The switch may have changed this very unit, which is left
+                # running on the old script (X-SwitchMethod=keep-old below).
+                # Exiting lets Restart=always bring it back on the new one.
+                exit 0
               else
                 attempts=$((attempts + 1))
                 echo "$attempts" > "$attempt_count_file"
@@ -188,19 +192,22 @@ in
         Description = "Pull-based GitOps for standalone Home Manager (ft.gitops)";
         After = [ "network-online.target" ];
         # The switch this daemon runs often changes this very unit (any new
-        # nixpkgs changes the script's store path). sd-switch's default for a
-        # changed unit is stop-start: it stops the unit, which kills sd-switch
-        # itself (it runs inside the unit), so the start never happens and the
-        # daemon stays dead until the next login. "restart" hands systemd a
-        # single restart job that completes even though the caller is killed.
-        # The interrupted switch never records its commit as applied, so the
-        # restarted daemon re-runs it once, now with the unit unchanged.
-        X-SwitchMethod = lib.mkDefault "restart";
+        # nixpkgs changes the script's store path). Any stop or restart of the
+        # unit kills the switch, which runs inside it, partway through
+        # activation. Home Manager only marks a generation current at the end
+        # of activation, so the next switch diffs against the same old
+        # generation, restarts the unit again, and loops forever. keep-old
+        # leaves the running daemon alone so the switch finishes; the daemon
+        # then exits after recording success and Restart=always starts the
+        # new version.
+        X-SwitchMethod = lib.mkDefault "keep-old";
       };
       Service = {
         Type = "exec";
         ExecStart = lib.mkDefault "${daemonScript}";
-        Restart = lib.mkDefault "on-failure";
+        # always, not on-failure: the daemon exits 0 after each successful
+        # switch to pick up its own new version (see X-SwitchMethod).
+        Restart = lib.mkDefault "always";
         RestartSec = lib.mkDefault "30s";
       };
       Install.WantedBy = lib.mkDefault [ "default.target" ];
