@@ -127,6 +127,7 @@ All options are two levels deep: `ft.<feature>.enable`. Every `ft.*` option is a
 | `ft.yubikey` | YubiKey hardware support |
 | `ft.sops` | sops-nix secret management (NixOS) / per-user sops age key (HM) |
 | `ft.bulkPool` | mergerfs + snapraid-btrfs bulk storage pool |
+| `ft.backup` | Scheduled restic backups to any repository (local, SFTP, S3/B2/R2, rclone) with retention pruning and a pre-backup hook |
 | `ft.containers` | OCI container runtime substrate — docker/podman × rootful/rootless, real Docker Compose v2, optional Distrobox (NixOS) / user-level rootless counterpart (HM) |
 | `ft.komodo` | Komodo Core + Periphery + FerretDB via docker-compose, layered on `ft.containers`, with opt-in GitOps auto-apply (NixOS) / user-level counterpart (HM) |
 | `ft.microvms` | Generic microVM host infrastructure |

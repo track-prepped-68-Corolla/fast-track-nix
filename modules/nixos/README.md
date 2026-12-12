@@ -3,6 +3,7 @@
 ## Table of Contents
 
 - [ft.admin](#ftadmin) — Sets up a dedicated admin account with sudo access, present on every machine by default (you can turn it off). It can log in with an SSH key via `authorizedKeys`, a password via `initialPassword`, or both, so you're never locked out. This account is kept separate from `ft.users` so there's always one predictable place that owns the admin user.
+- [ft.backup](#ftbackup) — Runs a scheduled restic backup of `paths` to `repository`, encrypted with the password in `passwordFile`, creating the repository on first run and pruning old snapshots after each run according to `prune`.
 - [ft.bulkPool](#ftbulkpool) — Sets up a pooled bulk storage array: reads machines/<host>/var/bulk-drives.nix for the drives you've registered (labelled bulk-*), mounts each one, combines the data and cache drives into a single pool with mergerfs, and protects the data drives with nightly SnapRAID parity syncs. Does nothing when drivesFile is unset or every drive list is empty.
 - [ft.cachyos](#ftcachyos) — Swaps the default kernel for a CachyOS build tuned for performance, pulled from the nix-cachyos flake input. Pick which build with `ft.cachyos.variant` (default: latest) — variants ending in `-x86_64-v3`, `-x86_64-v4`, or `-zen4` are tuned for specific CPU generations, and variants ending in `-lto` are compiled with link-time optimisation. No binary cache is configured, so the kernel is built from source on first use (expect a long build).
 - [ft.cardwire](#ftcardwire) — Turns on the cardwired service, which can block or unblock GPU device nodes so you can switch between integrated, hybrid, or manual GPU power modes. It works by hooking into the kernel with eBPF, so it needs a kernel built with `CONFIG_BPF_LSM=y` and `lsm=...,bpf` added to the boot parameters.
@@ -135,6 +136,178 @@ string
 
 *Declared by:*
 - [modules/nixos/system/admin.nix](system/admin.nix)
+
+## ft.backup
+
+Runs a scheduled restic backup of `paths` to `repository`, encrypted with the password in `passwordFile`, creating the repository on first run and pruning old snapshots after each run according to `prune`.
+
+### ft.backup.enable
+
+Runs a scheduled restic backup of `paths` to `repository`, encrypted with the password in `passwordFile`, creating the repository on first run and pruning old snapshots after each run according to `prune`.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Example:*
+`true`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.environmentFile
+
+Optional systemd environment file for the backup job, for object-store credentials such as `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` or `B2_ACCOUNT_ID` / `B2_ACCOUNT_KEY`. Normally a sops secret.
+
+*Type:*
+null or string
+
+*Default:*
+`null`
+
+*Example:*
+`config.sops.secrets.restic-env.path`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.exclude
+
+restic `--exclude` patterns for files and directories under `paths` to skip, such as bulk media or caches.
+
+*Type:*
+list of string
+
+*Default:*
+`[ ]`
+
+*Example:*
+`[
+  "*/media/movies"
+  "*/cache"
+]`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.passwordFile
+
+Path to a file holding the repository's encryption password, normally a sops secret. Losing it makes every backup unreadable, so keep a copy somewhere other than the machine being backed up.
+
+*Type:*
+string
+
+*Example:*
+`config.sops.secrets.restic-password.path`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.paths
+
+Absolute paths to back up.
+
+*Type:*
+list of string
+
+*Default:*
+`[ ]`
+
+*Example:*
+`[
+  "/var/lib/microvm/my-vm/share/containers"
+]`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.prepareCommand
+
+Shell commands run as root before each backup, e.g. dumping a live database to a file under `paths` so the snapshot holds a consistent copy. A failing command aborts that run.
+
+*Type:*
+strings concatenated with "\n"
+
+*Default:*
+`""`
+
+*Example:*
+`''
+  docker exec romm-db sh -c 'mariadb-dump --all-databases -uroot -p"$MARIADB_ROOT_PASSWORD"' > /srv/dumps/romm.sql
+''`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.prune.keepDaily
+
+How many most-recent daily snapshots to keep.
+
+*Type:*
+unsigned integer, meaning >=0
+
+*Default:*
+`7`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.prune.keepMonthly
+
+How many most-recent monthly snapshots to keep.
+
+*Type:*
+unsigned integer, meaning >=0
+
+*Default:*
+`6`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.prune.keepWeekly
+
+How many most-recent weekly snapshots to keep.
+
+*Type:*
+unsigned integer, meaning >=0
+
+*Default:*
+`4`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.repository
+
+Where backups go: any restic repository string — a local path, `sftp:user@host:/path`, `s3:…` (also B2/R2 via their S3 endpoints), or `rclone:remote:path`.
+
+*Type:*
+string
+
+*Example:*
+`"sftp:backup@nas:/srv/restic/myhost"`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
+
+### ft.backup.schedule
+
+When to run, as a systemd OnCalendar expression. A run missed while the machine was off happens at the next boot.
+
+*Type:*
+string
+
+*Default:*
+`"daily"`
+
+*Example:*
+`"*-*-* 03:30:00"`
+
+*Declared by:*
+- [modules/nixos/services/backup.nix](services/backup.nix)
 
 ## ft.bulkPool
 
