@@ -125,6 +125,11 @@ in
         ExecStart = "${lib.getExe pkgs.isponsorblocktv} --data ${stateDir} start";
         Restart = "on-failure";
         RestartSec = "30s";
+        # On SIGTERM the app runs a graceful disconnect from each paired TV
+        # (network calls) that can stall indefinitely, so every stop, shutdown
+        # included, waited out systemd's 90s default before SIGKILL. Nothing
+        # is lost by cutting it short: device state lives in the config file.
+        TimeoutStopSec = lib.mkDefault "5s";
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectSystem = "strict";
