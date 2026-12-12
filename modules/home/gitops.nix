@@ -187,6 +187,15 @@ in
       Unit = {
         Description = "Pull-based GitOps for standalone Home Manager (ft.gitops)";
         After = [ "network-online.target" ];
+        # The switch this daemon runs often changes this very unit (any new
+        # nixpkgs changes the script's store path). sd-switch's default for a
+        # changed unit is stop-start: it stops the unit, which kills sd-switch
+        # itself (it runs inside the unit), so the start never happens and the
+        # daemon stays dead until the next login. "restart" hands systemd a
+        # single restart job that completes even though the caller is killed.
+        # The interrupted switch never records its commit as applied, so the
+        # restarted daemon re-runs it once, now with the unit unchanged.
+        X-SwitchMethod = lib.mkDefault "restart";
       };
       Service = {
         Type = "exec";
