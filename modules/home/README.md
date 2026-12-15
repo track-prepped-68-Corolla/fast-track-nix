@@ -1320,7 +1320,7 @@ Path to the color scheme file (in Base16 YAML format) used to theme everything.
 absolute path or string
 
 *Default:*
-`"/nix/store/jiva2s6nad0yw31y1m87glq53s2907vb-base16-schemes-0-unstable-2026-01-15/share/themes/catppuccin-mocha.yaml"`
+`"/nix/store/6g2rxgad9v4hg1y2f9yp0z6asqc8mawa-base16-schemes-0-unstable-2026-01-15/share/themes/catppuccin-mocha.yaml"`
 
 *Declared by:*
 - [modules/home/stylix.nix](stylix.nix)
