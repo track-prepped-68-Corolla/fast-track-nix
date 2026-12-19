@@ -1143,7 +1143,7 @@ boolean
 
 ### ft.gaming.losslessScaling.enable
 
-Installs lsfg-vk, a Vulkan layer that brings Lossless Scaling's frame generation to Linux games (Proton and native Vulkan), plus its `lsfg-vk-ui` configuration app. You must own Lossless Scaling on Steam and install it: lsfg-vk loads its `Lossless.dll` from your Steam library. Configure profiles in `lsfg-vk-ui`. The package is unfree (CC BY-NC-ND) and is built locally rather than fetched from the binary cache.
+Installs lsfg-vk, a Vulkan layer that brings Lossless Scaling's frame generation to Linux games (Proton and native Vulkan), plus its `lsfg-vk-ui` configuration app. You must own Lossless Scaling on Steam and install it: lsfg-vk loads its `Lossless.dll` from your Steam library. Configure profiles in `lsfg-vk-ui`. The package is unfree (CC BY-NC-ND) and is built locally rather than fetched from the binary cache. Exempt from VM smoke tests (hardware-dependent: needs a GPU and the user's own Lossless.dll; the ft.gaming profile is also excluded from VM test nodes).
 
 *Type:*
 boolean
