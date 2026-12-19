@@ -56,6 +56,12 @@ in
       };
     };
 
+    losslessScaling.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Installs lsfg-vk, a Vulkan layer that brings Lossless Scaling's frame generation to Linux games (Proton and native Vulkan), plus its `lsfg-vk-ui` configuration app. You must own Lossless Scaling on Steam and install it: lsfg-vk loads its `Lossless.dll` from your Steam library. Configure profiles in `lsfg-vk-ui`. The package is unfree (CC BY-NC-ND) and is built locally rather than fetched from the binary cache. Exempt from VM smoke tests (hardware-dependent: needs a GPU and the user's own Lossless.dll; the ft.gaming profile is also excluded from VM test nodes).";
+    };
+
     bigPicture = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -98,15 +104,23 @@ in
       };
     };
 
-    environment.systemPackages = with pkgs; [
-      mangohud
-      protonup-qt
-      steamtinkerlaunch
-      goverlay
-      heroic
-      steam-tui
-      steamcmd
-      steam-run
-    ];
+    environment.systemPackages =
+      (with pkgs; [
+        mangohud
+        protonup-qt
+        steamtinkerlaunch
+        goverlay
+        heroic
+        steam-tui
+        steamcmd
+        steam-run
+      ])
+      # The layer's manifest lands in share/vulkan/implicit_layer.d, which
+      # system-path links into /run/current-system/sw/share (on XDG_DATA_DIRS),
+      # where the Vulkan loader and Steam's pressure-vessel pick it up.
+      ++ lib.optionals cfg.losslessScaling.enable [
+        pkgs.lsfg-vk
+        pkgs.lsfg-vk-ui
+      ];
   };
 }
