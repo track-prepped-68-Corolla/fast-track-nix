@@ -2024,6 +2024,22 @@ boolean
 *Declared by:*
 - [modules/nixos/system/limine.nix](system/limine.nix)
 
+### ft.limine.theme
+
+Color scheme for the Limine menu: replaces the wallpaper with a solid background and sets the title, help text, and terminal palette colors. `mocha` is Catppuccin Mocha. Null keeps Limine's and NixOS's default look. Any `boot.loader.limine.style.*` value set directly still takes precedence.
+
+*Type:*
+null or value "mocha" (singular enum)
+
+*Default:*
+`null`
+
+*Example:*
+`"mocha"`
+
+*Declared by:*
+- [modules/nixos/system/limine.nix](system/limine.nix)
+
 ## ft.liveIso
 
 Builds a NixOS live environment with everything needed to set up a new machine, using nixos-anywhere, disko, and nixos-facter. To produce an ISO, add a var/format marker file to the machine's directory (see flake-parts/lib/machines.nix) — the generator then emits it as packages.<system>.<name> instead of a nixosConfiguration. Add SSH keys via ft.liveIso.authorizedKeys in the machine's default.nix. Also turns on the `ft` command in ft.cli.repoFromCwd mode, so `ft bootstrap-local <name>` works from inside a freshly cloned consumer repo.
