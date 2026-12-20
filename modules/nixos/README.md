@@ -1637,6 +1637,22 @@ string
 *Declared by:*
 - [modules/nixos/services/komodo.nix](services/komodo.nix)
 
+### ft.komodo.autoApply.containersDir
+
+Directory, relative to ft.repoPath, whose top-level compose files this Komodo reconciles: the auto-apply service runs `komodo-apply` with FT_KOMODO_DIR set to it, so it applies <containersDir>/komodo-sync.toml (generated with `FT_KOMODO_DIR=<containersDir> ft komodo-sync`). Set it when one repo drives several Komodo instances, so each host only deploys its own stacks.
+
+*Type:*
+string
+
+*Default:*
+`"containers"`
+
+*Example:*
+`"containers/lyra"`
+
+*Declared by:*
+- [modules/nixos/services/komodo.nix](services/komodo.nix)
+
 ### ft.komodo.autoApply.enable
 
 Once Komodo Core is up, runs the bundled `komodo-apply` recipe from ft.repoPath to create and run the ResourceSync over Komodo's API, so every rebuild automatically reconciles Komodo with the consumer repo's containers/ directory — no clicking through the UI needed. Requires ft.cli, ft.sops and ft.repoPath, plus a sops secret (autoApply.apiEnvSecret) holding KOMODO_API_KEY and KOMODO_API_SECRET (create a Komodo API key once to get these). Exempt from VM smoke tests, since it reconciles against a live Komodo API. See NOTES.md.
@@ -1923,6 +1939,22 @@ string
 
 *Default:*
 `"komodo/api_env"`
+
+*Declared by:*
+- [modules/nixos/services/komodo-apply.nix](services/komodo-apply.nix)
+
+### ft.komodoApply.<name>.containersDir
+
+Directory, relative to ft.repoPath, whose top-level compose files this VM's Komodo reconciles: the host runs `komodo-apply` with FT_KOMODO_DIR set to it, so it applies <containersDir>/komodo-sync.toml (generated with `FT_KOMODO_DIR=<containersDir> ft komodo-sync`). Set it when one repo drives several Komodo instances, so each only deploys its own stacks.
+
+*Type:*
+string
+
+*Default:*
+`"containers"`
+
+*Example:*
+`"containers/vm-komodo"`
 
 *Declared by:*
 - [modules/nixos/services/komodo-apply.nix](services/komodo-apply.nix)

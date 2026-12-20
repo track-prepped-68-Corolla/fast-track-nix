@@ -64,6 +64,7 @@ let
       # here too or just aborts at load with an unset-variable error.
       export FT_REPO="${config.ft.repoPath}"
       export USER=root
+      export FT_KOMODO_DIR=${lib.escapeShellArg cfg.${name}.containersDir}
       for _ in $(seq 1 60); do
         if curl -sf -o /dev/null "${urlOf name}"; then break; fi
         sleep 5
@@ -100,6 +101,13 @@ in
             type = lib.types.port;
             default = 9120;
             description = "Port the guest's Komodo Core listens on, used to build the API URL from the microVM instance's address.";
+          };
+
+          containersDir = lib.mkOption {
+            type = lib.types.str;
+            default = "containers";
+            example = "containers/vm-komodo";
+            description = "Directory, relative to ft.repoPath, whose top-level compose files this VM's Komodo reconciles: the host runs `komodo-apply` with FT_KOMODO_DIR set to it, so it applies <containersDir>/komodo-sync.toml (generated with `FT_KOMODO_DIR=<containersDir> ft komodo-sync`). Set it when one repo drives several Komodo instances, so each only deploys its own stacks.";
           };
         };
       }
