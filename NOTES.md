@@ -353,7 +353,7 @@ From your consumer repo (anywhere `ft` runs):
 
 ```sh
 ft komodo-sync                       # server="Local", account=<repo owner>
-ft komodo-sync my-server my-account  # override the Komodo server / git account
+ft komodo-sync "" my-server my-account  # override the Komodo server / git account
 ```
 
 This writes `containers/komodo-sync.toml`:
@@ -375,22 +375,24 @@ owner. Pass `account=""` for a public repo.
 Re-run `ft komodo-sync` whenever you add or remove a compose file, and commit the
 regenerated `containers/komodo-sync.toml`.
 
-### Several Komodo instances from one repo (`FT_KOMODO_DIR`)
+### Several Komodo instances from one repo (one folder per host)
 
-Every `komodo-*` recipe reads its directory from `FT_KOMODO_DIR` (default
-`containers`). Only a directory's **top-level** compose files are read, so a
-subdirectory is invisible to `containers/`' own sync — give each extra host its
-own one:
+Every `komodo-*` recipe takes an optional host first, selecting
+`containers/<host>/`. Only a directory's **top-level** compose files are read,
+so a host folder is invisible to `containers/`' own sync:
 
 ```sh
-FT_KOMODO_DIR=containers/lyra ft komodo-sync   # -> containers/lyra/komodo-sync.toml
-FT_KOMODO_DIR=containers/lyra ft komodo-apply  # sync "<repo>-lyra-stacks"
+ft komodo-sync lyra         # -> containers/lyra/komodo-sync.toml
+ft komodo-apply lyra        # applies sync "<repo>-lyra-stacks"
+ft komodo-deploy lyra       # every stack in containers/lyra/
+ft komodo-deploy lyra media # one of them
 ```
 
-The default directory keeps its historical `<repo>-stacks` sync name; any other
-directory's sync is `<repo>-<basename>-stacks`. For the auto-apply services, set
-`ft.komodo.autoApply.containersDir` (native Komodo) or
-`ft.komodoApply.<name>.containersDir` (microVM) to the same directory.
+With no host (or `""`), the directory is `FT_KOMODO_DIR`, defaulting to
+`containers` — which keeps its historical `<repo>-stacks` sync name; any other
+directory's sync is `<repo>-<basename>-stacks`. The auto-apply services take
+the directory from `ft.komodo.autoApply.containersDir` (native Komodo) or
+`ft.komodoApply.<name>.containersDir` (microVM), e.g. `"containers/lyra"`.
 
 ## Supplying compose variables
 
@@ -437,7 +439,7 @@ API Keys) and storing the key/secret in sops (e.g. `komodo/api_key`,
 updated a compose file but the container did not restart, force it over the API:
 
 ```sh
-ft komodo-deploy media    # one stack
+ft komodo-deploy "" media # one stack (in containers/)
 ft komodo-deploy          # every containers/*.yaml stack
 ```
 
