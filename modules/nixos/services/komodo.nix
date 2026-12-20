@@ -74,6 +74,7 @@ let
     # here too or just aborts at load with an unset-variable error.
     export FT_REPO="${config.ft.repoPath}"
     export USER=root
+    export FT_KOMODO_DIR=${lib.escapeShellArg cfg.autoApply.containersDir}
     # Bounded wait for Komodo Core to come up before applying.
     for _ in $(seq 1 60); do
       if curl -sf -o /dev/null "${cfg.host}"; then break; fi
@@ -391,6 +392,13 @@ in
         type = lib.types.str;
         default = "komodo/api_env";
         description = "sops secret key holding an env-file with KOMODO_API_KEY and KOMODO_API_SECRET (create a Komodo API key once to populate this). Read by the auto-apply service to authenticate against Komodo's API.";
+      };
+
+      containersDir = lib.mkOption {
+        type = lib.types.str;
+        default = "containers";
+        example = "containers/lyra";
+        description = "Directory, relative to ft.repoPath, whose top-level compose files this Komodo reconciles: the auto-apply service runs `komodo-apply` with FT_KOMODO_DIR set to it, so it applies <containersDir>/komodo-sync.toml (generated with `FT_KOMODO_DIR=<containersDir> ft komodo-sync`). Set it when one repo drives several Komodo instances, so each host only deploys its own stacks.";
       };
     };
 

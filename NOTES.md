@@ -375,6 +375,23 @@ owner. Pass `account=""` for a public repo.
 Re-run `ft komodo-sync` whenever you add or remove a compose file, and commit the
 regenerated `containers/komodo-sync.toml`.
 
+### Several Komodo instances from one repo (`FT_KOMODO_DIR`)
+
+Every `komodo-*` recipe reads its directory from `FT_KOMODO_DIR` (default
+`containers`). Only a directory's **top-level** compose files are read, so a
+subdirectory is invisible to `containers/`' own sync — give each extra host its
+own one:
+
+```sh
+FT_KOMODO_DIR=containers/lyra ft komodo-sync   # -> containers/lyra/komodo-sync.toml
+FT_KOMODO_DIR=containers/lyra ft komodo-apply  # sync "<repo>-lyra-stacks"
+```
+
+The default directory keeps its historical `<repo>-stacks` sync name; any other
+directory's sync is `<repo>-<basename>-stacks`. For the auto-apply services, set
+`ft.komodo.autoApply.containersDir` (native Komodo) or
+`ft.komodoApply.<name>.containersDir` (microVM) to the same directory.
+
 ## Supplying compose variables
 
 Compose files interpolate `${VAR}` at deploy time. For each `containers/<name>.yaml`,
