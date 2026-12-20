@@ -5,17 +5,21 @@
 # a self-managing ResourceSync. Commit the file, then point one ResourceSync in
 # Komodo at it (a one-time step) — see NOTES.md "Komodo GitOps".
 #
-# FT_KOMODO_DIR picks another directory (relative to the repo), so one repo can
-# drive several Komodo instances — e.g. `FT_KOMODO_DIR=containers/lyra ft
-# komodo-sync` writes containers/lyra/komodo-sync.toml with a ResourceSync named
-# <repo>-lyra-stacks. Only top-level compose files of a directory are read, so a
-# subdirectory like containers/lyra/ is never picked up by containers/' sync.
-# Every recipe below honours it; ft.komodo.autoApply.containersDir and
+# One repo can drive several Komodo instances, one folder per host: every
+# recipe takes an optional host first, selecting containers/<host>/ — e.g.
+# `ft komodo-sync lyra` writes containers/lyra/komodo-sync.toml with a
+# ResourceSync named <repo>-lyra-stacks. Only top-level compose files of a
+# directory are read, so containers/lyra/ is never picked up by containers/'
+# own sync. With no host, FT_KOMODO_DIR (default "containers") picks the
+# directory; ft.komodo.autoApply.containersDir and
 # ft.komodoApply.<name>.containersDir set it for the auto-apply services.
 
 KOMODO_DIR := env_var_or_default("FT_KOMODO_DIR", "containers")
 
 # Generate containers/komodo-sync.toml from every containers/*.yaml compose file.
+#   host:    optional folder under containers/ to generate for instead (e.g.
+#            `ft komodo-sync lyra`). "" = the default directory, so the
+#            server/account below are reached as `ft komodo-sync "" my-server`.
 #   server:  the Komodo Server resource name Periphery connects as (default
 #            "Local", matching ft.ociStack / ft.dockervm's serverName default).
 #   account: the git account *alias configured in Komodo* for private-repo
@@ -23,13 +27,13 @@ KOMODO_DIR := env_var_or_default("FT_KOMODO_DIR", "containers")
 #            (public), else the repo owner. Pass "" to force none for a public
 #            repo — emits no git_account, so Komodo clones anonymously with no
 #            token needed.
-@komodo-sync server="Local" account="auto":
+@komodo-sync host="" server="Local" account="auto":
     #!/usr/bin/env bash
     set -euo pipefail
     # shellcheck source=lib/komodo.sh
     source "{{justfile_directory()}}/lib/komodo.sh"
 
-    dir=$(komodo_normalize_dir "{{KOMODO_DIR}}")
+    dir=$(komodo_target_dir "{{host}}" "{{KOMODO_DIR}}")
     sync_file="${dir}/komodo-sync.toml"
     if [ ! -d "$dir" ]; then
       echo ":: Error: no ${dir}/ directory here ($(pwd)). ::" >&2
@@ -69,10 +73,12 @@ KOMODO_DIR := env_var_or_default("FT_KOMODO_DIR", "containers")
 # if set, otherwise from the /etc/ft/komodo/<instance>.env descriptor that
 # ft.komodoApply installs (the API key is read via sudo from its sops secret;
 # KOMODO_INSTANCE=<name> picks one when there are several).
+#   host:    optional folder under containers/ whose sync to apply (e.g.
+#            `ft komodo-apply lyra`). "" = the default directory.
 #   account: git account alias configured in Komodo. Default "auto": none if
 #            the repo clones anonymously (public), else the repo owner. Pass ""
-#            to force none (positional: `ft komodo-apply ""`).
-@komodo-apply account="auto":
+#            to force none (positional: `ft komodo-apply "" ""`).
+@komodo-apply host="" account="auto":
     #!/usr/bin/env bash
     set -euo pipefail
     # shellcheck source=lib/komodo.sh
@@ -85,7 +91,7 @@ KOMODO_DIR := env_var_or_default("FT_KOMODO_DIR", "containers")
     : "${KOMODO_API_KEY:?set KOMODO_API_KEY}"
     : "${KOMODO_API_SECRET:?set KOMODO_API_SECRET}"
 
-    dir=$(komodo_normalize_dir "{{KOMODO_DIR}}")
+    dir=$(komodo_target_dir "{{host}}" "{{KOMODO_DIR}}")
     sync_file="${dir}/komodo-sync.toml"
     remote=$(git remote get-url origin 2>/dev/null || true)
     [ -n "$remote" ] || { echo ":: Error: no 'origin' git remote. ::" >&2; exit 1; }
@@ -111,14 +117,16 @@ KOMODO_DIR := env_var_or_default("FT_KOMODO_DIR", "containers")
     echo ":: Done. If a changed stack did not redeploy, run \`ft komodo-deploy\` (Komodo #1120). ::"
 
 # Force a Komodo Stack deploy over the API — the reliable path when a sync's
-# `deploy = true` does not redeploy a changed stack (Komodo #1120). With no
-# argument, deploys every stack named after a containers/*.yaml file (or the
-# FT_KOMODO_DIR directory's).
+# `deploy = true` does not redeploy a changed stack (Komodo #1120).
+#   host:  optional folder under containers/ (e.g. `ft komodo-deploy lyra`).
+#          "" = the default directory.
+#   stack: one stack to deploy (`ft komodo-deploy "" media`); with none,
+#          deploys every stack named after a compose file in the directory.
 # Runs komodo-apply first: a deploy uses the stack config Komodo already holds,
 # so without the sync a merged containers/ change (e.g. a new env var) would be
 # deployed stale. Credentials as for komodo-apply (environment, else the
 # ft.komodoApply descriptor + sudo).
-@komodo-deploy stack="": komodo-apply
+@komodo-deploy host="" stack="": (komodo-apply host)
     #!/usr/bin/env bash
     set -euo pipefail
     # shellcheck source=lib/komodo.sh
@@ -135,7 +143,7 @@ KOMODO_DIR := env_var_or_default("FT_KOMODO_DIR", "containers")
       echo ":: Deploying stack '{{stack}}' ::"
       komodo_deploy_stack "$KOMODO_URL" "$KOMODO_API_KEY" "$KOMODO_API_SECRET" "{{stack}}"
     else
-      dir=$(komodo_normalize_dir "{{KOMODO_DIR}}")
+      dir=$(komodo_target_dir "{{host}}" "{{KOMODO_DIR}}")
       shopt -s nullglob
       for f in "$dir"/*.yaml "$dir"/*.yml; do
         name=$(komodo_stack_name "$f")

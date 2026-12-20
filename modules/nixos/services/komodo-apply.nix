@@ -107,7 +107,7 @@ in
             type = lib.types.str;
             default = "containers";
             example = "containers/vm-komodo";
-            description = "Directory, relative to ft.repoPath, whose top-level compose files this VM's Komodo reconciles: the host runs `komodo-apply` with FT_KOMODO_DIR set to it, so it applies <containersDir>/komodo-sync.toml (generated with `FT_KOMODO_DIR=<containersDir> ft komodo-sync`). Set it when one repo drives several Komodo instances, so each only deploys its own stacks.";
+            description = "Directory, relative to ft.repoPath, whose top-level compose files this VM's Komodo reconciles: the host runs `komodo-apply` with FT_KOMODO_DIR set to it, so it applies <containersDir>/komodo-sync.toml (generated with `ft komodo-sync <host>` for containers/<host>, or `FT_KOMODO_DIR=<containersDir> ft komodo-sync` for any other directory). Set it when one repo drives several Komodo instances, so each only deploys its own stacks.";
           };
         };
       }
