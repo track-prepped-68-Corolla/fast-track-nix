@@ -1,7 +1,6 @@
 {
   lib,
   config,
-  options,
   inputs,
   pkgs,
   ...
@@ -54,7 +53,7 @@ in
 
   options.ft.sops = {
     enable = lib.mkEnableOption "sops-nix secret management" // {
-      description = "Sets up encrypted secrets management, pointing sops-nix at `ft.repoPath/var/secrets/secrets.yaml` and decrypting with the machine's post-quantum age identity (`ft.sops.usePQ`, on by default). Hardware-token identities (`ft.sops.useTPM` / `ft.sops.useYubikey`) are classical, so a file encrypted to them is only as strong as that recipient.";
+      description = "Sets up encrypted secrets management, pointing sops-nix at the consumer flake's own copy of `var/secrets/secrets.yaml` (in the Nix store, so each deploy carries the encrypted file that matches it) and decrypting with the machine's post-quantum age identity (`ft.sops.usePQ`, on by default). Hardware-token identities (`ft.sops.useTPM` / `ft.sops.useYubikey`) are classical, so a file encrypted to them is only as strong as that recipient.";
     };
     useTPM = lib.mkEnableOption "TPM2 for decryption via age-plugin-tpm" // {
       description = "Adds `age-plugin-tpm`, turns on the TPM2 subsystem, and points sops at the age identity in `/var/lib/sops-nix/key.txt`, which the TPM plugin fills in.";
@@ -77,10 +76,6 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = config.ft.repoPath != options.ft.repoPath.default;
-        message = "ft.sops.enable requires ft.repoPath to point at your consumer repo's real path — it is still the framework default (\"${options.ft.repoPath.default}\"), so sops.defaultSopsFile would resolve to a path that doesn't exist on this machine.";
-      }
-      {
         # Deliberate friction: dropping the post-quantum identity leaves this
         # machine with classical-only recipients, so it must be acknowledged.
         assertion = cfg.usePQ || cfg.allowClassical;
@@ -99,7 +94,13 @@ in
     security.tpm2.enable = lib.mkIf cfg.useTPM (lib.mkDefault true);
 
     sops = {
-      defaultSopsFile = "${config.ft.repoPath}/var/secrets/secrets.yaml";
+      # The consumer flake's copy (inputs.self is the consumer in the merged
+      # input set), not a ft.repoPath runtime path: a deploy from comin or
+      # colmena never updates the on-disk checkout, and a stale checkout
+      # missing a referenced file makes sops-install-secrets reject every
+      # secret. A string, not a path literal, so a repo without the file
+      # still evaluates. Still encrypted in the store.
+      defaultSopsFile = lib.mkDefault "${inputs.self}/var/secrets/secrets.yaml";
       validateSopsFiles = false;
       age = {
         sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
