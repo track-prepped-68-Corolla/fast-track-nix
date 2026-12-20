@@ -1103,6 +1103,19 @@ boolean
 *Declared by:*
 - [modules/home/steam-config.nix](steam-config.nix)
 
+### ft.steamConfig.isolateNativeShortcuts
+
+Launch native non-Steam shortcuts (those under `programs.steam.config.nonSteamApps` with no `compatTool`) without Steam's runtime environment: `LD_LIBRARY_PATH` and `LD_PRELOAD` are unset in each shortcut's wrapper. Steam's default Legacy Steam Runtime puts its own old libraries first on `LD_LIBRARY_PATH`, ahead of a Nix-store program's RUNPATH, so programs linking libcurl, NSS, Qt and the like load the wrong versions and abort. The variables are set with `lib.mkDefault`, so one shortcut can still set its own `env` value. Does not affect shortcuts with a `compatTool`, or one switched to a Steam Linux Runtime container or Proton in Steam's UI.
+
+*Type:*
+boolean
+
+*Default:*
+`true`
+
+*Declared by:*
+- [modules/home/steam-config.nix](steam-config.nix)
+
 ## ft.terminal
 
 Sets up a complete terminal environment: the `ghostty` terminal emulator, zsh configured from your dotfiles with plugins that load lazily, the starship prompt, `zoxide`, `fzf`, and a curated set of everyday CLI tools like `bat`, `eza`, `btop`, `fd`, `ripgrep`, `yazi`, `lazygit`, and `tealdeer`. The starship and ghostty config files are linked directly from your dotfiles, so edits take effect immediately.
