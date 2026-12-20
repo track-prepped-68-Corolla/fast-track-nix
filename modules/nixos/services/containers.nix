@@ -167,29 +167,12 @@ in
       (lib.mkIf (cfg.rootless && cfg.runtime == "podman") {
         virtualisation.podman.enable = lib.mkDefault true;
 
-        systemd.user.sockets.podman = {
-          description = "Podman API socket";
-          documentation = [ "man:podman-system-service(1)" ];
-          listenStreams = [ "%t/podman/podman.sock" ];
-          socketConfig.SocketMode = lib.mkDefault "0660";
-          # List option: leave unwrapped so it merges rather than being replaced
-          # (an override at normal priority would silently drop sockets.target).
-          wantedBy = [ "sockets.target" ];
-        };
-
-        systemd.user.services.podman = {
-          description = "Podman API service";
-          documentation = [ "man:podman-system-service(1)" ];
-          requires = [ "podman.socket" ];
-          after = [ "podman.socket" ];
-          serviceConfig = {
-            Type = lib.mkDefault "exec";
-            KillMode = lib.mkDefault "process";
-            ExecStart = lib.mkDefault "${pkgs.podman}/bin/podman system service";
-            Restart = lib.mkDefault "on-failure";
-            RestartSec = lib.mkDefault "5s";
-          };
-        };
+        # The user-level podman.socket/podman.service come from the podman
+        # package itself (virtualisation.podman puts it in systemd.packages and
+        # enables the user socket), and the lingering service account's manager
+        # picks them up. Don't redefine them here: a second unit definition
+        # becomes a drop-in with a second ExecStart=, which systemd refuses to
+        # load, so the socket never comes up.
       })
 
       # ── Rootless docker: user-level dockerd for the service account ─────────
