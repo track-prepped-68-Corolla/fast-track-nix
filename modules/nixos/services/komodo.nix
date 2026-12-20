@@ -433,11 +433,22 @@ in
       lib.optionalAttrs cfg.sopsEnv.enable {
         ${cfg.sopsEnv.secretName}.restartUnits = [ "komodo.service" ];
       }
+      # The [secrets] files are bind-mounted into the Core/Periphery containers
+      # and read there by the container's root. Under rootless podman that is
+      # the service account on the host, which can't read sops-nix's default
+      # root:root 0400 — so the file is owned by komodoOwner (root when
+      # rootful, i.e. unchanged).
       // lib.optionalAttrs cfg.secrets.core.enable {
-        "komodo/core_secrets".restartUnits = [ "komodo.service" ];
+        "komodo/core_secrets" = {
+          restartUnits = [ "komodo.service" ];
+          owner = komodoOwner;
+        };
       }
       // lib.optionalAttrs cfg.secrets.periphery.enable {
-        "komodo/periphery_secrets".restartUnits = [ "komodo.service" ];
+        "komodo/periphery_secrets" = {
+          restartUnits = [ "komodo.service" ];
+          owner = komodoOwner;
+        };
       }
       # env-file: KOMODO_API_KEY=... and KOMODO_API_SECRET=... (owner/mode default
       # to root / 0400, which the root-run auto-apply service reads).

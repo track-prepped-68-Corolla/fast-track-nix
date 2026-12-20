@@ -363,7 +363,13 @@ This writes `containers/komodo-sync.toml`:
   `deploy = true`;
 - a self-managing `[[resource_sync]]` pointing back at the file;
 - each stack's `environment` populated from a sibling `containers/<name>.env`
-  if present (see below).
+  if present (see below);
+- any extra `[stack.config]` keys from a sibling `containers/<name>.stack.toml`,
+  appended verbatim — e.g. `destroy_before_deploy = true`, which runs
+  `compose down` before each deploy. Rootless podman needs that for a stack
+  with `network_mode: service:…` or `depends_on` chains: it refuses to remove a
+  container that others still depend on, so recreating one fails with "has
+  dependent containers which must be removed before it".
 
 `server` must match the Komodo Server resource name Periphery connects as — the
 `serverName` option of `ft.komodo` (default `Local`) — set in the guest's

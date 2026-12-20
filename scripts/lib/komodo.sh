@@ -129,10 +129,11 @@ komodo_emit_header() {
 
 # Emit one git-backed [[stack]] block. When env content is non-empty it becomes
 # the stack's compose `environment` (a .env body that may reference Komodo
-# [[VARIABLE]] / [[SECRET]] values).
-# Usage: komodo_emit_stack <name> <server> <host> <account> <repo> <branch> <file-path> <env>
+# [[VARIABLE]] / [[SECRET]] values). Non-empty extra content is appended
+# verbatim as further [stack.config] keys (e.g. `destroy_before_deploy = true`).
+# Usage: komodo_emit_stack <name> <server> <host> <account> <repo> <branch> <file-path> <env> [extra]
 komodo_emit_stack() {
-  local name="$1" server="$2" host="$3" account="$4" repo="$5" branch="$6" path="$7" env="$8"
+  local name="$1" server="$2" host="$3" account="$4" repo="$5" branch="$6" path="$7" env="$8" extra="${9:-}"
   printf '\n[[stack]]\n'
   printf 'name = "%s"\n' "$name"
   printf 'deploy = true\n'
@@ -146,17 +147,22 @@ komodo_emit_stack() {
   if [ -n "$env" ]; then
     printf 'environment = """\n%s\n"""\n' "$env"
   fi
+  if [ -n "$extra" ]; then
+    printf '%s\n' "$extra"
+  fi
 }
 
 # Generate the full sync TOML on stdout from a containers directory. Iterates the
 # top-level *.yaml / *.yml compose files (config subdirectories are ignored), in
-# sorted order, embedding each compose's sibling "<name>.env" as its environment.
+# sorted order, embedding each compose's sibling "<name>.env" as its environment
+# and appending its sibling "<name>.stack.toml" (extra [stack.config] keys, such
+# as `destroy_before_deploy = true`) to the stack's config.
 # Usage: komodo_generate <containers-dir> <sync-name> <sync-path> <server> <host> <account> <repo> <branch>
 komodo_generate() {
   local dir="$1" sync_name="$2" sync_path="$3" server="$4" host="$5" account="$6" repo="$7" branch="$8"
   komodo_emit_header "$sync_name" "$host" "$account" "$repo" "$branch" "$sync_path" "$dir"
 
-  local f name envfile env
+  local f name envfile env extrafile extra
   # `ls | sort` via glob is already sorted by the shell; guard the nullglob case
   # where a pattern has no matches (the literal pattern is skipped below).
   for f in "$dir"/*.yaml "$dir"/*.yml; do
@@ -165,6 +171,9 @@ komodo_generate() {
     envfile="$dir/$name.env"
     env=""
     [ -f "$envfile" ] && env=$(cat -- "$envfile")
-    komodo_emit_stack "$name" "$server" "$host" "$account" "$repo" "$branch" "$f" "$env"
+    extrafile="$dir/$name.stack.toml"
+    extra=""
+    [ -f "$extrafile" ] && extra=$(cat -- "$extrafile")
+    komodo_emit_stack "$name" "$server" "$host" "$account" "$repo" "$branch" "$f" "$env" "$extra"
   done
 }
