@@ -1255,7 +1255,7 @@ The package that provides the monospace font.
 package
 
 *Default:*
-`<derivation nerd-fonts-atkynson-mono-3.5.0+2.001>`
+`<derivation nerd-fonts-atkynson-mono-3.5.1+2.001>`
 
 *Declared by:*
 - [modules/home/stylix.nix](stylix.nix)
