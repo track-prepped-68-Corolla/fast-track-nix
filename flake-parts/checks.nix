@@ -38,6 +38,7 @@
           system = "x86_64-linux";
           specialArgs = { inherit inputs; };
           modules = [
+            { nixpkgs.overlays = [ inputs.comin.overlays.default ]; }
             ../modules/nixos/services/gitops.nix
             # gitops.nix unconditionally references the sops.secrets option
             # (guarded by ft.sops.enable, which defaults to false, but the
