@@ -276,6 +276,8 @@ in
 
     services.comin = {
       enable = true;
+      # comin's module defaults to pkgs.comin, which nixpkgs doesn't ship.
+      package = lib.mkDefault inputs.comin.packages.${pkgs.stdenv.hostPlatform.system}.comin;
       remotes = map mkRemote cfg.remotes;
       gpgPublicKeyPaths = cfg.signingKeys;
       postDeploymentCommand = lib.mkIf cfg.autoPromote.enable autoPromoteScript;

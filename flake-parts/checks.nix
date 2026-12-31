@@ -100,6 +100,7 @@
           pkgs.runCommand "src-default-acl-check" { } "touch $out";
 
         gitopsAutoPromote =
+          assert lib.getName (mkGitopsConfig true).config.services.comin.package == "comin";
           assert (mkGitopsConfig true).config.services.comin.postDeploymentCommand != null;
           assert (mkGitopsConfig false).config.services.comin.postDeploymentCommand == null;
           pkgs.runCommand "gitops-auto-promote-check" { } "touch $out";
