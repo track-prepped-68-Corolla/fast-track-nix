@@ -70,7 +70,15 @@ let
     inputs.microvm.nixosModules.host
     ../../modules/nixos
     machine.path
-    { nixpkgs.hostPlatform = lib.mkDefault machine.system; }
+    {
+      nixpkgs = {
+        hostPlatform = lib.mkDefault machine.system;
+        # Provides pkgs.comin, which comin's module (ft.gitops) requires. Set
+        # here, not in the module: VM test nodes have a read-only pkgs, so
+        # mkVmTest (exports.nix) applies the same overlay itself.
+        overlays = [ inputs.comin.overlays.default ];
+      };
+    }
   ];
 in
 {

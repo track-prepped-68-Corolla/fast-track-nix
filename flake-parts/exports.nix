@@ -52,6 +52,8 @@ in
           pkgs = import mergedInputs.nixpkgs {
             system = "x86_64-linux";
             config.allowUnfree = true;
+            # Likewise for overlays; real machines get it in lib/machines.nix.
+            overlays = [ mergedInputs.comin.overlays.default ];
           };
         in
         spec:
