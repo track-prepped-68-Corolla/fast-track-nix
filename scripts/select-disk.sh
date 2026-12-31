@@ -49,11 +49,14 @@ if [ -z "$CURRENT_DEVICE" ]; then
 fi
 
 # Identify the disk backing the live environment's own root filesystem so it
-# is never offered as an install target.
+# is never offered as an install target. FT_OFFER_ROOT_DISK=1 lifts that for
+# bootstrap-kexec, which converts the disk the running system lives on.
 BOOT_DISK=$(
   run 'root_dev=$(findmnt -n -o SOURCE / | sed "s/\[.*\]//"); lsblk -n -o PKNAME "$root_dev" 2>/dev/null | head -1' \
     || true
 )
+
+if [ -n "${FT_OFFER_ROOT_DISK:-}" ]; then BOOT_DISK=""; fi
 
 log ":: Disks visible on ${SSH_TARGET:-this machine} (current: ${CURRENT_DEVICE}) ::"
 # TYPE is the last column, so filter on $NF=="disk" rather than a bare `grep
