@@ -21,7 +21,7 @@
 - [x] No hardcoded U2F keys in framework — consumers supply their own via `ft.yubikey.u2fMapping`
 - [x] Create a user-level Komodo module — `modules/home/komodo.nix` (`ft.komodo.enable`)
 - [x] `ft.deploy` — Colmena fleet deployment (`flake-parts/colmena.nix` emits `flake.colmenaHive` from machines with `ft.deploy.enable`); adopted by `ft-template`'s example machine
-- [x] Kexec installer images — `flake-parts/kexec.nix` + `modules/installer/kexec-auto-install.nix`, driven by `ft bootstrap-kexec`; adopted by `ft-template`'s example machine
+- [x] Kexec installer images — `flake-parts/kexec.nix` + `modules/installer/kexec-*.nix`: installs a minimal core system that then builds the full configuration, driven by `ft bootstrap-kexec`; adopted by `ft-template`'s example machine
 - [x] `ft.vicinae` — Raycast-compatible launcher (`modules/nixos/services/vicinae.nix` + `modules/home/vicinae.nix`)
 
 ### Consumer (ft-home)
