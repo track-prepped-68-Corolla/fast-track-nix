@@ -2350,6 +2350,32 @@ absolute path
 
 Joins the machine to a NetBird mesh network (NetBird Cloud by default, or a self-hosted management server via `ft.netbird.managementUrl`), trusts the wt0 interface in the firewall, and installs the NetBird tray app.
 
+### ft.netbird.allowClassical
+
+Lets this machine talk to peers that do not run NetBird's ML-KEM
+post-quantum key exchange. Off, no traffic flows to a peer until the
+post-quantum key is in place, so peers without ML-KEM are unreachable.
+On, ML-KEM is still used with every peer that runs it, but the others
+connect with classical X25519 only, and that traffic can be recorded
+today and decrypted once quantum computers can break X25519.
+
+When rolling out to an existing network, turn this on everywhere first
+and off again once every peer runs ML-KEM: a machine reachable only
+over NetBird is otherwise cut off from peers that are not upgraded yet.
+Phones enable ML-KEM only through MDM or the NetBird account setting
+(Settings → Clients → Post-Quantum Key Exchange). That account setting
+can also force strict mode on a machine that has this option on.
+ML-KEM support is marked experimental upstream.
+
+*Type:*
+boolean
+
+*Default:*
+`false`
+
+*Declared by:*
+- [modules/nixos/services/netbird.nix](services/netbird.nix)
+
 ### ft.netbird.autoJoin
 
 Declares the `netbird/setupkey` sops secret and logs the client in
