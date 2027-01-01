@@ -595,28 +595,66 @@ bootstrap-local name:
     echo ":: Bootstrap complete for {{name}} ::"
 
 # Convert THIS running Linux machine into the framework via kexec — no USB, no
-# live ISO. Prepares config, builds a per-machine kexec installer with the full
-# target system baked in, then kexecs into it; the image partitions the disk,
-# installs offline, and reboots — all unattended. Run as root (kexec needs it).
+# live ISO. Builds a small installer image and kexecs into it; the image formats
+# the disk, installs a minimal core NixOS and reboots, and the core then builds
+# the machine's full configuration from disk and reboots into it. Run as root.
 #
-# sops and the consumer repo are wired AFTERWARD (host-key option B): the
-# installed system generates a fresh SSH host key on first boot, so on a machine
-# with ft.sops.enable, secret-dependent services stay down until you complete the
-# post-install steps printed at the end.
+# This repo and the Wi-Fi profiles in /etc/NetworkManager are carried over. sops
+# is wired AFTERWARD: the installed system generates its own identity, so on a
+# machine with ft.sops.enable, secret-dependent services stay down until you
+# complete the post-install steps printed at the end.
 bootstrap-kexec name:
     #!/usr/bin/env bash
-    set -e
+    set -euo pipefail
     # shellcheck source=lib/common.sh
     source "{{justfile_directory()}}/lib/common.sh"
+    # shellcheck source=lib/kexec.sh
+    source "{{justfile_directory()}}/lib/kexec.sh"
+    # shellcheck source=lib/disk.sh
+    source "{{justfile_directory()}}/lib/disk.sh"
     NAME="{{name}}"
     MACHINE_CFG="machines/${NAME}/default.nix"
-    just --justfile "{{justfile()}}" --working-directory "$FT_REPO" git-init
-    # add-machine runs generate-facts; localhost selects facter's local mode.
-    just --justfile "{{justfile()}}" --working-directory "$FT_REPO" add-machine "${NAME}" "localhost"
-    # Pin + confirm the target disk locally (writes device + confirmDevice). This
-    # is the interactive safety gate — nothing prompts after kexec.
+    if [ "$(id -u)" -ne 0 ]; then
+      echo ":: Run this as root (sudo): it scans hardware and kexecs. ::" >&2
+      exit 1
+    fi
+
+    # The core system downloads the full configuration after the disk is wiped, so
+    # make sure it can get online the way this machine does now.
+    DEV=$(default_route_dev)
+    mapfile -t WIFI < <(nm_wifi_profiles "${FT_NM_DIR:-/etc/NetworkManager/system-connections}")
+    if [ -z "$DEV" ]; then
+      echo ":: This machine has no network connection. Connect it first. ::" >&2
+      exit 1
+    fi
+    if is_wifi_dev "$DEV" "${FT_SYS_NET:-/sys/class/net}" && ! nm_active_profile_in "$DEV" "${WIFI[@]}"; then
+      echo ":: This machine is on Wi-Fi, but NetworkManager has no password saved for all users for this network. ::" >&2
+      echo ":: Plug in ethernet, or save it with: nmcli connection modify <name> wifi-sec.psk-flags 0 wifi-sec.psk <password> ::" >&2
+      exit 1
+    fi
+
+    # root often has no git identity, and the commits below need one.
+    if ! git config user.email >/dev/null; then
+      export GIT_AUTHOR_NAME="ft bootstrap" GIT_AUTHOR_EMAIL="root@${NAME}"
+      export GIT_COMMITTER_NAME="ft bootstrap" GIT_COMMITTER_EMAIL="root@${NAME}"
+    fi
+
+    # Only set up what is missing. git-init and add-machine rewrite var/local/,
+    # which other machines in an existing repo may read.
+    if ! git remote get-url origin >/dev/null 2>&1; then
+      just --justfile "{{justfile()}}" --working-directory "$FT_REPO" git-init
+    fi
+    if [ -d "machines/${NAME}" ]; then
+      just --justfile "{{justfile()}}" --working-directory "$FT_REPO" generate-facts "${NAME}" "localhost"
+    else
+      # add-machine runs generate-facts; localhost selects facter's local mode.
+      just --justfile "{{justfile()}}" --working-directory "$FT_REPO" add-machine "${NAME}" "localhost"
+    fi
+
+    # Pin + confirm the target disk locally (writes device + confirmDevice). The
+    # disk this system runs from is normally the one to convert, so offer it.
     set +e
-    NEW_DEVICE=$(bash "{{justfile_directory()}}/select-disk.sh" "$MACHINE_CFG")
+    NEW_DEVICE=$(FT_OFFER_ROOT_DISK=1 bash "{{justfile_directory()}}/select-disk.sh" "$MACHINE_CFG")
     SELECT_RC=$?
     set -e
     if [ "$SELECT_RC" -eq 0 ]; then
@@ -626,31 +664,43 @@ bootstrap-kexec name:
       echo "Disk selection failed or was declined; aborting." >&2
       exit 1
     fi
-    # Mark the machine for kexec-image generation so .#${NAME}-kexec exists, then
-    # build it (bakes the full target system — this can take a while).
+    # Mark the machine for kexec-image generation so .#${NAME}-kexec exists.
     mkdir -p "machines/${NAME}/var"
     touch "machines/${NAME}/var/kexec"
     git add "machines/${NAME}/var/kexec"
     git diff --cached --quiet || git commit -m "bootstrap: enable kexec installer image for ${NAME}"
-    # Push the committed config to git BEFORE the destructive wipe so it's never
-    # only on a disk we're about to erase. Warns (with the `ft capture` pointer)
-    # if this host has no push access.
-    git_push_branch
-    echo ":: Building kexec installer image for ${NAME} (bakes the full system) ::"
-    nix build ".#${NAME}-kexec" -o "/tmp/${NAME}-kexec"
+
+    # Evaluate the full configuration now: the core can only build it after the
+    # disk is gone, so a config error has to surface here.
+    echo ":: Checking that ${NAME}'s configuration evaluates ::"
+    nix --extra-experimental-features "nix-command flakes" \
+      eval --raw ".#nixosConfigurations.${NAME}.config.system.build.toplevel.drvPath" >/dev/null
+    echo ":: Building ${NAME}'s kexec installer ::"
+    OUT="/var/tmp/${NAME}-kexec"
+    nix --extra-experimental-features "nix-command flakes" build ".#${NAME}-kexec" -o "$OUT"
+
+    # Push the commits above before the wipe. The installer carries the repo onto
+    # the new disk too, so a host without push access only gets a warning; don't
+    # let git stop to ask for a password.
+    GIT_TERMINAL_PROMPT=0 git_push_branch
+
     # Point of no return: confirm before handing off to the unattended installer.
-    DEVICE=$(grep -oP 'device\s*=\s*"\K[^"]+' "$MACHINE_CFG" | head -1 || true)
+    DEVICE=$(disk_current_device "$MACHINE_CFG")
     echo ""
     echo ":: READY TO CONVERT THIS MACHINE ::"
-    echo "   kexec will boot an installer that WIPES ${DEVICE:-the configured disk},"
-    echo "   installs '${NAME}' unattended, and reboots. This is IRREVERSIBLE."
+    echo "   This WIPES ${DEVICE:-the configured disk} and installs '${NAME}' unattended. It is IRREVERSIBLE."
+    echo "   The machine reboots into a small core system, which downloads and builds"
+    echo "   the full configuration (this can take a while), then reboots once more."
+    if [ "${#WIFI[@]}" -gt 0 ]; then echo "   Wi-Fi profiles carried over: ${#WIFI[@]}"; fi
     read -rp "Type the machine name '${NAME}' to proceed: " CONFIRM
-    [ "$CONFIRM" = "${NAME}" ] || { echo "Aborted — nothing was touched."; exit 1; }
+    [ "$CONFIRM" = "${NAME}" ] || { echo "Aborted — nothing was wiped."; exit 1; }
     echo ""
-    echo ":: After it reboots into '${NAME}', finish setup on the machine: ::"
-    echo "     git clone <your remote> /src/${NAME}   # the repo this was built from"
-    echo "     ft secrets-init ${NAME}                 # key sops to the new host key"
-    echo "     ft switch                               # rebuild with secrets wired"
+    echo ":: If ${NAME} uses sops, finish on the machine afterwards: ::"
+    echo "     ft secrets-init ${NAME}   # key sops to the new identity"
+    echo "     ft switch                 # rebuild with secrets wired"
     echo ""
-    echo ":: kexec'ing now — this box goes down and comes back installed ::"
-    exec /tmp/${NAME}-kexec
+    # Tracked files + .git only (lib/common.sh stage_repo).
+    STAGE=$(mktemp -d /var/tmp/ft-stage.XXXXXX)
+    stage_repo "$PWD" "$STAGE/repo"
+    echo ":: Starting the installer — this machine goes down in a few seconds ::"
+    exec "$OUT/bin/ft-kexec" "$STAGE/repo" "${WIFI[@]}"

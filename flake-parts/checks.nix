@@ -38,6 +38,7 @@
           system = "x86_64-linux";
           specialArgs = { inherit inputs; };
           modules = [
+            { nixpkgs.overlays = [ inputs.comin.overlays.default ]; }
             ../modules/nixos/services/gitops.nix
             # gitops.nix unconditionally references the sops.secrets option
             # (guarded by ft.sops.enable, which defaults to false, but the
@@ -100,6 +101,7 @@
           pkgs.runCommand "src-default-acl-check" { } "touch $out";
 
         gitopsAutoPromote =
+          assert lib.getName (mkGitopsConfig true).config.services.comin.package == "comin";
           assert (mkGitopsConfig true).config.services.comin.postDeploymentCommand != null;
           assert (mkGitopsConfig false).config.services.comin.postDeploymentCommand == null;
           pkgs.runCommand "gitops-auto-promote-check" { } "touch $out";

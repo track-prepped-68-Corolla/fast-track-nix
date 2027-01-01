@@ -1,5 +1,6 @@
 {
   lib,
+  pkgs,
   config,
   inputs,
   ...
@@ -23,7 +24,7 @@ in
     isolateNativeShortcuts = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Launch native non-Steam shortcuts (those under `programs.steam.config.nonSteamApps` with no `compatTool`) without Steam's runtime environment: `LD_LIBRARY_PATH` and `LD_PRELOAD` are unset in each shortcut's wrapper. Steam's default Legacy Steam Runtime puts its own old libraries first on `LD_LIBRARY_PATH`, ahead of a Nix-store program's RUNPATH, so programs linking libcurl, NSS, Qt and the like load the wrong versions and abort. The variables are set with `lib.mkDefault`, so one shortcut can still set its own `env` value. Does not affect shortcuts with a `compatTool`, or one switched to a Steam Linux Runtime container or Proton in Steam's UI.";
+      description = "Launch native non-Steam shortcuts (those under `programs.steam.config.nonSteamApps` with no `compatTool`) without Steam's runtime environment: `LD_LIBRARY_PATH` and `LD_PRELOAD` are unset in each shortcut's wrapper, and again immediately before the shortcut's own executable (a compatibility tool such as the Legacy Steam Runtime sits inside Steam's `%command%`, after the wrapper, and sets them back). Steam's default Legacy Steam Runtime puts its own old libraries first on `LD_LIBRARY_PATH`, ahead of a Nix-store program's RUNPATH, so programs linking libcurl, NSS, Qt and the like load the wrong versions and abort. The variables are set with `lib.mkDefault`, so one shortcut can still set its own `env` value. Does not affect shortcuts with a `compatTool`, or one switched to a Steam Linux Runtime container or Proton in Steam's UI.";
     };
   };
 
@@ -36,9 +37,24 @@ in
           (
             { config, ... }:
             {
-              config.env = lib.mkIf (cfg.isolateNativeShortcuts && config.compatTool == null) {
-                LD_LIBRARY_PATH = lib.mkDefault null;
-                LD_PRELOAD = lib.mkDefault null;
+              config = lib.mkIf (cfg.isolateNativeShortcuts && config.compatTool == null) {
+                env = {
+                  LD_LIBRARY_PATH = lib.mkDefault null;
+                  LD_PRELOAD = lib.mkDefault null;
+                };
+                # Steam puts the shortcut's compat tool (the Legacy Steam
+                # Runtime by default) inside %command%, so it runs after the
+                # wrapper's unset and sets LD_LIBRARY_PATH again. Insert an
+                # `env -u` right before the target in the command line, so the
+                # variables are dropped at the last exec, whatever runs first.
+                preHook = ''
+                  for i in "''${!game_command[@]}"; do
+                    if [ "''${game_command[i]}" = ${lib.escapeShellArg (toString config.target)} ]; then
+                      game_command=("''${game_command[@]:0:i}" ${lib.getExe' pkgs.coreutils "env"} -u LD_LIBRARY_PATH -u LD_PRELOAD "''${game_command[@]:i}")
+                      break
+                    fi
+                  done
+                '';
               };
             }
           )

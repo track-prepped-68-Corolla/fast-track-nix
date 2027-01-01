@@ -1105,7 +1105,7 @@ boolean
 
 ### ft.steamConfig.isolateNativeShortcuts
 
-Launch native non-Steam shortcuts (those under `programs.steam.config.nonSteamApps` with no `compatTool`) without Steam's runtime environment: `LD_LIBRARY_PATH` and `LD_PRELOAD` are unset in each shortcut's wrapper. Steam's default Legacy Steam Runtime puts its own old libraries first on `LD_LIBRARY_PATH`, ahead of a Nix-store program's RUNPATH, so programs linking libcurl, NSS, Qt and the like load the wrong versions and abort. The variables are set with `lib.mkDefault`, so one shortcut can still set its own `env` value. Does not affect shortcuts with a `compatTool`, or one switched to a Steam Linux Runtime container or Proton in Steam's UI.
+Launch native non-Steam shortcuts (those under `programs.steam.config.nonSteamApps` with no `compatTool`) without Steam's runtime environment: `LD_LIBRARY_PATH` and `LD_PRELOAD` are unset in each shortcut's wrapper, and again immediately before the shortcut's own executable (a compatibility tool such as the Legacy Steam Runtime sits inside Steam's `%command%`, after the wrapper, and sets them back). Steam's default Legacy Steam Runtime puts its own old libraries first on `LD_LIBRARY_PATH`, ahead of a Nix-store program's RUNPATH, so programs linking libcurl, NSS, Qt and the like load the wrong versions and abort. The variables are set with `lib.mkDefault`, so one shortcut can still set its own `env` value. Does not affect shortcuts with a `compatTool`, or one switched to a Steam Linux Runtime container or Proton in Steam's UI.
 
 *Type:*
 boolean
@@ -1255,7 +1255,7 @@ The package that provides the monospace font.
 package
 
 *Default:*
-`<derivation nerd-fonts-atkynson-mono-3.5.0+2.001>`
+`<derivation nerd-fonts-atkynson-mono-3.5.1+2.001>`
 
 *Declared by:*
 - [modules/home/stylix.nix](stylix.nix)
@@ -1333,7 +1333,7 @@ Path to the color scheme file (in Base16 YAML format) used to theme everything.
 absolute path or string
 
 *Default:*
-`"/nix/store/6g2rxgad9v4hg1y2f9yp0z6asqc8mawa-base16-schemes-0-unstable-2026-01-15/share/themes/catppuccin-mocha.yaml"`
+`"/nix/store/0nwcy58w6zbzacmsh2k5xkg75kd343qq-base16-schemes-0-unstable-2026-01-15/share/themes/catppuccin-mocha.yaml"`
 
 *Declared by:*
 - [modules/home/stylix.nix](stylix.nix)
