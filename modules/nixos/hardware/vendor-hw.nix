@@ -153,7 +153,12 @@ in
       # -------------------------------------------------------------------------
       (lib.mkIf effLenovo {
         boot.extraModulePackages = [ config.boot.kernelPackages.lenovo-legion-module ];
-        environment.systemPackages = [ pkgs.lenovo-legion ];
+        # nixpkgs' pname doesn't match the Python project name, which fails its
+        # metadata check. Same rename as upstream's fix; drop the override once
+        # the pinned nixpkgs has pname = "legion-linux".
+        environment.systemPackages = [
+          (pkgs.lenovo-legion.overrideAttrs { pname = "legion-linux"; })
+        ];
       })
 
       # -------------------------------------------------------------------------
