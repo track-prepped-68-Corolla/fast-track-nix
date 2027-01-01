@@ -111,7 +111,7 @@ All options are two levels deep: `ft.<feature>.enable`. Every `ft.*` option is a
 | Option | Domain |
 |---|---|
 | `ft.core` | System core baseline (NixOS) / Home Manager foundation (HM) |
-| `ft.limine` | Limine bootloader |
+| `ft.limine` | Limine bootloader, with an optional menu color theme (`theme`) |
 | `ft.cachyos` | CachyOS optimised kernel |
 | `ft.cosmic` | COSMIC desktop environment |
 | `ft.cosmicGreeter` | cosmic-greeter display manager |
