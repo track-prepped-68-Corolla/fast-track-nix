@@ -15,10 +15,11 @@
 # with a setup key from the new server). Peers are keyed to the management
 # server that enrolled them, so the move is one re-login per machine.
 #
-# Post-quantum: no option here yet. NetBird's Rosenpass integration is
-# deprecated upstream (v0.84.0) and its ML-KEM replacement is unreleased
-# (netbirdio/netbird#7098). A `pq` option lands when ML-KEM ships in a stable
-# release that nixpkgs carries.
+# Post-quantum: tunnels between peers derive their WireGuard preshared key from
+# a hybrid X25519 + ML-KEM-1024 exchange (client >= 0.85.0), in strict mode
+# unless allowClassical is set. Both daemon variables are always set, since they
+# override whatever an earlier `netbird up` saved in the profile. NetBird's
+# Rosenpass integration is deprecated upstream and deliberately not exposed.
 
 let
   cfg = config.ft.netbird;
@@ -67,6 +68,27 @@ in
         built machines will not join.
       '';
     };
+
+    allowClassical = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Lets this machine talk to peers that do not run NetBird's ML-KEM
+        post-quantum key exchange. Off, no traffic flows to a peer until the
+        post-quantum key is in place, so peers without ML-KEM are unreachable.
+        On, ML-KEM is still used with every peer that runs it, but the others
+        connect with classical X25519 only, and that traffic can be recorded
+        today and decrypted once quantum computers can break X25519.
+
+        When rolling out to an existing network, turn this on everywhere first
+        and off again once every peer runs ML-KEM: a machine reachable only
+        over NetBird is otherwise cut off from peers that are not upgraded yet.
+        Phones enable ML-KEM only through MDM or the NetBird account setting
+        (Settings → Clients → Post-Quantum Key Exchange). That account setting
+        can also force strict mode on a machine that has this option on.
+        ML-KEM support is marked experimental upstream.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -78,6 +100,12 @@ in
       {
         assertion = urlParts != null;
         message = "ft.netbird.managementUrl must look like https://host[:port][/path], got: ${cfg.managementUrl}";
+      }
+      {
+        # An older client ignores the ML-KEM variables and would silently
+        # bring up classical tunnels.
+        assertion = lib.versionAtLeast config.services.netbird.package.version "0.85.0";
+        message = "ft.netbird needs NetBird 0.85.0 or newer for its ML-KEM post-quantum key exchange, got: ${config.services.netbird.package.version}";
       }
     ];
 
@@ -99,7 +127,11 @@ in
           Host = builtins.elemAt urlParts 1;
           Path = if builtins.elemAt urlParts 2 == null then "" else builtins.elemAt urlParts 2;
         };
-        environment.NB_MANAGEMENT_URL = cfg.managementUrl;
+        environment = {
+          NB_MANAGEMENT_URL = cfg.managementUrl;
+          NB_ENABLE_PQ_MLKEM = "true";
+          NB_PQ_MLKEM_STRICT = lib.boolToString (!cfg.allowClassical);
+        };
 
         login = lib.mkIf cfg.autoJoin {
           enable = true;
